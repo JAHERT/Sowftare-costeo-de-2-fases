@@ -1,0 +1,3205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SICI-UPC | Simulador Inteligente de Costeo Holístico Industrial + What-If (Perú 2026)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', 'Courier New', Courier, monospace;
+    }
+    .tarjeta-pre {
+      font-family: 'JetBrains Mono', 'Courier New', Courier, monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      letter-spacing: 0px;
+      white-space: pre;
+      overflow-x: auto;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+    .tab-active {
+      border-bottom: 3px solid #2563eb;
+      color: #1d4ed8;
+      background-color: #eff6ff;
+      font-weight: 700;
+    }
+    .tab-whatif-active {
+      border-bottom: 3px solid #7c3aed;
+      color: #6d28d9;
+      background-color: #f5f3ff;
+      font-weight: 700;
+    }
+    .tab-inactive {
+      border-bottom: 3px solid transparent;
+      color: #475569;
+      font-weight: 500;
+    }
+    .tab-inactive:hover {
+      color: #0f172a;
+      background-color: #f8fafc;
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printable-tarjeta-area, #printable-tarjeta-area * {
+        visibility: visible;
+      }
+      #printable-tarjeta-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- HEADER EJECUTIVO -->
+  <header class="bg-slate-900 text-white shadow-lg border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-blue-600 flex items-center justify-center font-bold text-lg shadow-inner shrink-0 border border-blue-400/30">
+            UPC
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+                Simulador Inteligente de Costeo Holístico Industrial (SICI-UPC)
+              </h1>
+              <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                Normativa Perú 2026
+              </span>
+              <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">
+                + Motor What-If
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+              Ingeniería de Costos • Dos Fases • Planilla MOD (Cargas Sociales) • Secuencial • Tarjeta Oficial &amp; Sensibilidad What-If
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="loadDemoScenario()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+            Caso Demo 1: Botines (Base UPC 2026)
+          </button>
+          <button onclick="loadDemoScenario2()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-500 text-white transition cursor-pointer">
+            Caso Demo 2: Lujan Group
+          </button>
+          <button onclick="exportProjectJSON()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+            Exportar JSON
+          </button>
+          <label class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition cursor-pointer">
+            Importar JSON
+            <input type="file" id="jsonImportInput" accept=".json" class="hidden" onchange="importProjectJSON(event)" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- BARRA DE KPI GLOBALES EN TIEMPO REAL -->
+  <section class="bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Costo MOD Mensual / Operario</div>
+          <div id="kpi-mod-mensual" class="text-base sm:text-lg font-bold text-slate-900 mt-0.5">S/ 2,063.90</div>
+          <div id="kpi-mod-tasa" class="text-xs text-blue-600 font-medium">Tasa: S/ 0.1672/min</div>
+        </div>
+        <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">CIF Total de Planta</div>
+          <div id="kpi-cif-total" class="text-base sm:text-lg font-bold text-slate-900 mt-0.5">S/ 70,000.00</div>
+          <div id="kpi-metodo-sec" class="text-xs text-slate-600 font-medium">Método: Directo</div>
+        </div>
+        <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Auditoría Saldo Cero Aux.</div>
+          <div id="kpi-saldo-cero" class="text-base sm:text-lg font-bold text-emerald-600 mt-0.5">S/ 0.00 (OK)</div>
+          <div id="kpi-cif-absorbido" class="text-xs text-slate-600 font-medium">Absorbido: S/ 70,000.00</div>
+        </div>
+        <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Costo Unitario (Caso Base)</div>
+          <div id="kpi-costo-unitario" class="text-base sm:text-lg font-bold text-indigo-700 mt-0.5">S/ 0.00</div>
+          <div id="kpi-prod-nombre" class="text-xs text-slate-600 font-medium truncate">-</div>
+        </div>
+        <div class="col-span-2 lg:col-span-1 bg-slate-50 rounded-lg p-2.5 border border-slate-200 flex flex-col justify-between">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Integridad del Modelo</div>
+          <div id="kpi-estado-sistema" class="text-sm font-bold text-emerald-700 mt-0.5 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            Validado (100%)
+          </div>
+          <div class="text-[11px] text-slate-500">Precisión flotante • IGV 18%</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BANNER DE ALERTA DE VALIDACIÓN (BLOQUEO DE CÁLCULOS SI HAY ERRORES) -->
+  <div id="validation-banner" class="hidden bg-red-600 text-white border-b border-red-700">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+      <div class="flex items-start gap-3">
+        <svg class="w-6 h-6 text-red-200 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+        </svg>
+        <div class="flex-1">
+          <h3 class="font-bold text-sm uppercase tracking-wide">Bloqueo de Seguridad Matemática: Corrija las siguientes inconsistencias para recalcular</h3>
+          <ul id="validation-error-list" class="mt-1 text-xs space-y-0.5 list-disc list-inside text-red-100"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVEGACIÓN DE 6 MÓDULOS (5 OFICIALES + SIMULADOR WHAT-IF) -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex overflow-x-auto no-scrollbar">
+        <button id="tab-btn-1" onclick="switchTab(1)" class="tab-active px-3.5 py-3.5 text-xs sm:text-sm whitespace-nowrap transition cursor-pointer">
+          Módulo 1: Planta, MD, MOD y Fase 1
+        </button>
+        <button id="tab-btn-2" onclick="switchTab(2)" class="tab-inactive px-3.5 py-3.5 text-xs sm:text-sm whitespace-nowrap transition cursor-pointer">
+          Módulo 2: Distribución Secundaria
+        </button>
+        <button id="tab-btn-3" onclick="switchTab(3)" class="tab-inactive px-3.5 py-3.5 text-xs sm:text-sm whitespace-nowrap transition cursor-pointer">
+          Módulo 3: Tiempos y Tasas CIF
+        </button>
+        <button id="tab-btn-4" onclick="switchTab(4)" class="tab-inactive px-3.5 py-3.5 text-xs sm:text-sm whitespace-nowrap transition cursor-pointer">
+          Módulo 4: Costeo Secuencial y OP
+        </button>
+        <button id="tab-btn-5" onclick="switchTab(5)" class="tab-inactive px-3.5 py-3.5 text-xs sm:text-sm whitespace-nowrap transition cursor-pointer">
+          Módulo 5: Tarjeta Oficial
+        </button>
+        <button id="tab-btn-6" onclick="switchTab(6)" class="tab-inactive px-3.5 py-3.5 text-xs sm:text-sm whitespace-nowrap transition cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-violet-600"></span>
+          Módulo 6: Simulador What-If
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ===================================================================== -->
+    <!-- MÓDULO 1: CARGA DE DATOS, MOTOR LABORAL MOD Y DISTRIBUCIÓN PRIMARIA   -->
+    <!-- ===================================================================== -->
+    <section id="module-1" class="space-y-6">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-200">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Módulo 1.1</span>
+            <h2 class="text-lg font-bold text-slate-900">Configuración de Planta, Productos y Estructura de Procesos</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-semibold text-slate-600">Empresa / Planta:</label>
+            <input type="text" id="plant-name-input" oninput="updatePlantMeta('empresa', this.value)"
+              class="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none w-56" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-5">
+          <!-- Productos -->
+          <div class="bg-slate-50 rounded-lg p-4 border border-slate-200 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-slate-800">1. Productos y Unidad de Costos</h3>
+                <button onclick="addProduct()" class="px-2.5 py-1 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-md transition cursor-pointer">
+                  + Producto
+                </button>
+              </div>
+              <div id="products-config-list" class="space-y-2.5"></div>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-3">
+              Defina la unidad de costos (ej. 1 Par, 1 Unidad, 1 Lote, 1 Millar) y el volumen proyectado del periodo.
+            </p>
+          </div>
+
+          <!-- Procesos Productivos Secuenciales -->
+          <div class="bg-slate-50 rounded-lg p-4 border border-slate-200 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-slate-800">2. Procesos Productivos (Secuenciales)</h3>
+                <button onclick="addProcess('productive')" class="px-2.5 py-1 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-md transition cursor-pointer">
+                  + Proceso Prod.
+                </button>
+              </div>
+              <div id="productive-processes-list" class="space-y-2"></div>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-3">
+              Flujo físico secuencial: Proceso 1 &rarr; Proceso 2 &rarr; ... &rarr; Proceso N &rarr; Almacén PT.
+            </p>
+          </div>
+
+          <!-- Procesos Auxiliares / Apoyo -->
+          <div class="bg-slate-50 rounded-lg p-4 border border-slate-200 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-slate-800">3. Procesos Auxiliares / de Apoyo</h3>
+                <button onclick="addProcess('auxiliary')" class="px-2.5 py-1 text-xs font-semibold bg-slate-700 hover:bg-slate-800 text-white rounded-md transition cursor-pointer">
+                  + Auxiliar
+                </button>
+              </div>
+              <div id="auxiliary-processes-list" class="space-y-2"></div>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-3">
+              Departamentos de soporte cuyos CIF acumulados se liquidan a S/ 0.00 en la Fase 2.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1.2 Materiales Directos (MD) -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Módulo 1.2</span>
+            <h2 class="text-lg font-bold text-slate-900">Materiales Directos (MD) por Producto y Proceso</h2>
+            <p class="text-xs text-slate-500">Los costos de fabricación excluyen el IGV (18%). Active la casilla "Con IGV" si el comprobante incluye impuesto para aplicar <code class="bg-slate-100 px-1 rounded">Monto / 1.18</code>.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="md-filter-product" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white">
+              <option value="ALL">Todos los Productos</option>
+            </select>
+            <button onclick="addMaterial()" class="px-3 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition cursor-pointer">
+              + Agregar Material Directo
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto mt-4">
+          <table class="min-w-full divide-y divide-slate-200 text-xs">
+            <thead class="bg-slate-100 text-slate-700 font-bold uppercase">
+              <tr>
+                <th class="px-3 py-2.5 text-left">Producto</th>
+                <th class="px-3 py-2.5 text-left">Proceso</th>
+                <th class="px-3 py-2.5 text-left">Material Directo</th>
+                <th class="px-3 py-2.5 text-left">Unidad</th>
+                <th class="px-3 py-2.5 text-right">Consumo Unit.</th>
+                <th class="px-3 py-2.5 text-right">Precio Ingresado (S/)</th>
+                <th class="px-3 py-2.5 text-center">¿Incluye IGV 18%?</th>
+                <th class="px-3 py-2.5 text-right">Costo Unit. sin IGV</th>
+                <th class="px-3 py-2.5 text-right">Costo Total MD (S/)</th>
+                <th class="px-3 py-2.5 text-center">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="md-table-body" class="divide-y divide-slate-200 bg-white"></tbody>
+            <tfoot id="md-table-foot" class="bg-slate-50 font-bold text-slate-800"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- 1.3 Motor de Mano de Obra Directa (MOD - Normativa Peruana UPC 2026) -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="pb-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Módulo 1.3</span>
+            <h2 class="text-lg font-bold text-slate-900">Motor de Mano de Obra Directa (MOD — Normativa Laboral Perú UPC 2026)</h2>
+          </div>
+          <span class="text-xs font-mono-code bg-blue-50 text-blue-800 px-3 py-1 rounded-full border border-blue-200">
+            Factor Mensual: 30/7 sem = 4.2857 sem/mes
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-5">
+          <div class="lg:col-span-5 bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+            <h3 class="text-sm font-bold text-slate-800 border-b border-slate-200 pb-2">Parámetros de Planilla y Planta</h3>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Sueldo Bruto Mensual (S/)</label>
+                <input type="number" step="0.01" min="0.01" id="labor-sueldo" onchange="updateLaborParam('sueldoBruto', this.value)"
+                  class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Coef. Cargas Sociales (UPC)</label>
+                <input type="number" step="0.000001" min="0" id="labor-cargas" onchange="updateLaborParam('coefCargas', this.value)"
+                  class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">N° Operarios Directos</label>
+                <input type="number" step="1" min="1" id="labor-operarios" onchange="updateLaborParam('numOperarios', this.value)"
+                  class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Horas Semanales (Jornada)</label>
+                <input type="number" step="0.5" min="1" id="labor-horas-sem" onchange="updateLaborParam('horasSemanales', this.value)"
+                  class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">% Eficiencia Operativa</label>
+                <input type="number" step="0.1" min="1" max="100" id="labor-eficiencia" onchange="updateLaborParam('eficienciaPct', this.value)"
+                  class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">% Ausentismo Previsto</label>
+                <input type="number" step="0.1" min="0" max="99" id="labor-ausentismo" onchange="updateLaborParam('ausentismoPct', this.value)"
+                  class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold" />
+              </div>
+            </div>
+
+            <div class="bg-white rounded-lg p-3 border border-blue-200 space-y-1.5 text-xs mt-2">
+              <div class="flex justify-between">
+                <span class="text-slate-600">Costo MOD Mensual / Trabajador:</span>
+                <span id="mod-res-mensual" class="font-bold text-slate-900">S/ 2,063.90</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-600">Horas Mes (48h &times; 30/7):</span>
+                <span id="mod-res-horas-mes" class="font-semibold text-slate-800">205.7143 h/mes</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-600">Minutos Mes por Operario:</span>
+                <span id="mod-res-min-mes" class="font-semibold text-slate-800">12,342.86 min/mes</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-600">Capacidad Efectiva Neta (desc. Ausentismo):</span>
+                <span id="mod-res-cap-neta" class="font-semibold text-slate-700">11,725.71 min/operario</span>
+              </div>
+              <div class="pt-1.5 border-t border-slate-200 flex justify-between items-center">
+                <span class="font-bold text-blue-900">Tarifa MOD por Minuto:</span>
+                <span id="mod-res-tasa-min" class="font-mono-code font-bold text-sm text-blue-700">S/ 0.1672/min</span>
+              </div>
+              <div class="flex justify-between items-center">
+                <span class="font-bold text-blue-900">Tarifa MOD Horaria (HH):</span>
+                <span id="mod-res-tasa-hora" class="font-mono-code font-bold text-sm text-indigo-700">S/ 10.0329/HH</span>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              <strong>Anexo Cargas Sociales UPC 2026 (0.826464):</strong> Incluye Essalud (9%), Gratificaciones (Jul/Dic), Bonificación Extraordinaria (9%), CTS, Vacaciones anuales, SCTR y Asignación/Seguros de Ley.
+            </p>
+          </div>
+
+          <div class="lg:col-span-7 flex flex-col justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800 mb-2">Asignación de Tiempo Estándar, Tiempo Real y Costo MOD por Proceso</h3>
+              <p class="text-xs text-slate-500 mb-3">
+                Fórmula: <code class="bg-slate-100 px-1.5 py-0.5 rounded">Tiempo Real = Tiempo Estándar / Eficiencia</code> &nbsp;|&nbsp;
+                <code class="bg-slate-100 px-1.5 py-0.5 rounded">Costo MOD = Tiempo Real &times; Tasa MOD (S//min)</code>
+              </p>
+              <div class="overflow-x-auto border border-slate-200 rounded-lg">
+                <table class="min-w-full divide-y divide-slate-200 text-xs">
+                  <thead class="bg-slate-100 text-slate-700 font-bold uppercase">
+                    <tr>
+                      <th class="px-3 py-2 text-left">Producto</th>
+                      <th class="px-3 py-2 text-left">Proceso Productivo</th>
+                      <th class="px-3 py-2 text-right">Tiempo Estándar HH (min/u)</th>
+                      <th class="px-3 py-2 text-right">Tiempo Real HH (min/u)</th>
+                      <th class="px-3 py-2 text-right">Tasa MOD (S//min)</th>
+                      <th class="px-3 py-2 text-right">Costo MOD Unit. (S/)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mod-assignment-body" class="divide-y divide-slate-200 bg-white"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1.4 CIF Iniciales y Distribución Primaria (Fase 1) -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Módulo 1.4 — Fase 1</span>
+            <h2 class="text-lg font-bold text-slate-900">Costos Indirectos de Fabricación (CIF) Iniciales y Distribución Primaria</h2>
+            <p class="text-xs text-slate-500">Distribuya cada partida CIF (sin IGV) entre procesos auxiliares y productivos. Cada fila debe sumar exactamente <strong>100.00%</strong>.</p>
+          </div>
+          <button onclick="addCifItem()" class="px-3 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition cursor-pointer shrink-0">
+            + Agregar Partida CIF
+          </button>
+        </div>
+
+        <div class="overflow-x-auto mt-4">
+          <table class="min-w-full divide-y divide-slate-200 text-xs">
+            <thead id="cif-primary-head" class="bg-slate-100 text-slate-700 font-bold uppercase"></thead>
+            <tbody id="cif-primary-body" class="divide-y divide-slate-200 bg-white"></tbody>
+            <tfoot id="cif-primary-foot" class="bg-slate-900 text-white font-bold"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MÓDULO 2: DISTRIBUCIÓN SECUNDARIA (FASE 2 - DOS FASES)                -->
+    <!-- ===================================================================== -->
+    <section id="module-2" class="hidden space-y-6">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-slate-200">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Módulo 2 — Fase 2 (Método de Dos Fases)</span>
+            <h2 class="text-lg font-bold text-slate-900">Distribución Secundaria de Procesos Auxiliares a Productivos</h2>
+            <p class="text-xs text-slate-500">Transfiera el 100% del CIF acumulado en los departamentos auxiliares hacia los centros productivos según el método elegido.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+            <label class="text-xs font-bold text-slate-700 pl-2">Método de Reparto:</label>
+            <select id="secondary-method-select" onchange="updateSecondaryMethod(this.value)"
+              class="px-3 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded-lg text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="direct">1. Método Directo (Por Defecto)</option>
+              <option value="stepdown">2. Método Escalonado (Step-Down)</option>
+              <option value="algebraic">3. Método Algebraico (Servicios Recíprocos)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="secondary-method-desc" class="mt-4 p-3.5 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-900"></div>
+
+        <div class="mt-5">
+          <h3 class="text-sm font-bold text-slate-800 mb-2">Matriz de Cost Drivers de Segundo Nivel (% de Distribución)</h3>
+          <div class="overflow-x-auto border border-slate-200 rounded-lg">
+            <table class="min-w-full divide-y divide-slate-200 text-xs">
+              <thead id="secondary-drivers-head" class="bg-slate-100 text-slate-700 font-bold uppercase"></thead>
+              <tbody id="secondary-drivers-body" class="divide-y divide-slate-200 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="mt-6">
+          <h3 class="text-sm font-bold text-slate-800 mb-2">Liquidación y Consolidación de CIF por Proceso (Soles S/)</h3>
+          <div class="overflow-x-auto border border-slate-200 rounded-lg">
+            <table class="min-w-full divide-y divide-slate-200 text-xs">
+              <thead id="secondary-results-head" class="bg-slate-800 text-white font-bold uppercase"></thead>
+              <tbody id="secondary-results-body" class="divide-y divide-slate-200 bg-white"></tbody>
+              <tfoot id="secondary-results-foot" class="bg-slate-100 font-bold text-slate-900"></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Control Interno Contable</span>
+            <h3 class="text-base font-bold text-slate-900">Auditoría de Saldo Cero en Procesos Auxiliares e Invariabilidad del CIF</h3>
+          </div>
+          <span id="audit-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+            AUDITORÍA APROBADA: SALDO S/ 0.00
+          </span>
+        </div>
+        <div id="audit-zero-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MÓDULO 3: TIEMPOS REALES TOTALES Y TASAS CIF (MINUTO Y HORA HH/HM)    -->
+    <!-- ===================================================================== -->
+    <section id="module-3" class="hidden space-y-6">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="pb-4 border-b border-slate-200">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Módulo 3.1</span>
+          <h2 class="text-lg font-bold text-slate-900">Cálculo de Tiempos Reales Unitarios y Totales del Periodo</h2>
+          <p class="text-xs text-slate-500">
+            <code class="bg-slate-100 px-1.5 py-0.5 rounded">Tiempo Real Unitario = Tiempo Estándar / Eficiencia</code> &nbsp;|&nbsp;
+            <code class="bg-slate-100 px-1.5 py-0.5 rounded">Tiempo Real Total = Volumen Proyectado &times; Tiempo Real Unitario</code>
+          </p>
+        </div>
+
+        <div class="overflow-x-auto mt-4">
+          <table class="min-w-full divide-y divide-slate-200 text-xs">
+            <thead class="bg-slate-100 text-slate-700 font-bold uppercase">
+              <tr>
+                <th class="px-3 py-2.5 text-left">Producto</th>
+                <th class="px-3 py-2.5 text-right">Volumen Proy.</th>
+                <th class="px-3 py-2.5 text-left">Proceso Productivo</th>
+                <th class="px-3 py-2.5 text-right">Estándar HH (min/u)</th>
+                <th class="px-3 py-2.5 text-right">Estándar HM (min/u)</th>
+                <th class="px-3 py-2.5 text-right">Real HH Unit. (min)</th>
+                <th class="px-3 py-2.5 text-right">Real HM Unit. (min)</th>
+                <th class="px-3 py-2.5 text-right">Total Minutos HH</th>
+                <th class="px-3 py-2.5 text-right">Total Minutos HM</th>
+              </tr>
+            </thead>
+            <tbody id="real-times-body" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="pb-4 border-b border-slate-200">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Módulo 3.2</span>
+          <h2 class="text-lg font-bold text-slate-900">Determinación de Tasas CIF por Proceso Productivo (HH vs. HM)</h2>
+          <p class="text-xs text-slate-500">Seleccione la base de asignación (Horas-Hombre o Horas-Máquina) para cada proceso productivo. Se muestran simultáneamente la tasa por minuto y la tasa horaria.</p>
+        </div>
+
+        <div class="overflow-x-auto mt-4">
+          <table class="min-w-full divide-y divide-slate-200 text-xs">
+            <thead class="bg-slate-900 text-white font-bold uppercase">
+              <tr>
+                <th class="px-3 py-3 text-left">Proceso Productivo</th>
+                <th class="px-3 py-3 text-center">Base de Asignación</th>
+                <th class="px-3 py-3 text-right">CIF Total Proceso (S/)</th>
+                <th class="px-3 py-3 text-right">Actividad Base Total (Min)</th>
+                <th class="px-3 py-3 text-right">Actividad Base Total (Horas)</th>
+                <th class="px-3 py-3 text-right bg-blue-950 text-blue-200">Tasa CIF / Minuto (S//min)</th>
+                <th class="px-3 py-3 text-right bg-indigo-950 text-indigo-200">Tasa CIF Horaria (S//HH o HM)</th>
+              </tr>
+            </thead>
+            <tbody id="cif-rates-body" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MÓDULO 4: COSTEO HOLÍSTICO SECUENCIAL Y ÓRDENES DE PRODUCCIÓN (OP)    -->
+    <!-- ===================================================================== -->
+    <section id="module-4" class="hidden space-y-6">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Módulo 4.1</span>
+            <h2 class="text-lg font-bold text-slate-900">Transferencia Secuencial Acumulativa (Proceso 1 &rarr; Proceso N &rarr; Almacén PT)</h2>
+            <p class="text-xs text-slate-500">Arrastre acumulativo de costos unitarios (<code class="bg-slate-100 px-1 rounded">MD + MOD + CIF</code>) a través de la ruta productiva hasta el ingreso a Productos Terminados.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-700">Producto a Inspeccionar:</label>
+            <select id="seq-product-select" onchange="updateSelectedProduct(this.value)"
+              class="px-3 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white text-blue-700"></select>
+          </div>
+        </div>
+
+        <div id="sequential-pipeline-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-5"></div>
+
+        <div class="mt-6 overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="min-w-full divide-y divide-slate-200 text-xs">
+            <thead class="bg-slate-100 text-slate-700 font-bold uppercase">
+              <tr>
+                <th class="px-3 py-2.5 text-left">Secuencia / Proceso</th>
+                <th class="px-3 py-2.5 text-right">Costo Recibido Ant. (S/)</th>
+                <th class="px-3 py-2.5 text-right">MD Proceso (S/)</th>
+                <th class="px-3 py-2.5 text-right">MOD Proceso (S/)</th>
+                <th class="px-3 py-2.5 text-right">Tiempo Base (min)</th>
+                <th class="px-3 py-2.5 text-right">Tasa CIF (S//min)</th>
+                <th class="px-3 py-2.5 text-right">CIF Absorbido (S/)</th>
+                <th class="px-3 py-2.5 text-right bg-slate-200">Costo Acumulado Transf. (S/)</th>
+              </tr>
+            </thead>
+            <tbody id="sequential-table-body" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <div class="pb-3 border-b border-slate-200">
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Módulo 4.2</span>
+            <h2 class="text-lg font-bold text-slate-900">Valorización de Orden de Producción (OP) y Precio Comercial</h2>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-xs">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Código de OP</label>
+              <input type="text" id="op-code-input" oninput="updateOPParam('codigo', this.value)"
+                class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Cantidad de Lote OP (Unid.)</label>
+              <input type="number" step="1" min="1" id="op-qty-input" onchange="updateOPParam('cantidad', this.value)"
+                class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Margen de Utilidad Bruta (%)</label>
+              <input type="number" step="0.5" min="0" max="95" id="op-margin-input" onchange="updateOPParam('margenPct', this.value)"
+                class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold" />
+            </div>
+          </div>
+
+          <div id="op-valuation-summary" class="mt-4 space-y-2 text-xs"></div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Analítica Visual</span>
+            <h3 class="text-base font-bold text-slate-900">Estructura Holística del Costo Unitario</h3>
+          </div>
+          <div class="relative h-64 w-full my-3">
+            <canvas id="costBreakdownChart"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-500 text-center">
+            Distribución porcentual de Materiales Directos (MD), Mano de Obra Directa (MOD) y CIF Absorbidos.
+          </p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <h3 class="text-sm font-bold text-slate-800 mb-3">Cuadre Global de Absorción CIF por Producto (Validación de Capacidad Proyectada)</h3>
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="min-w-full divide-y divide-slate-200 text-xs">
+            <thead class="bg-slate-800 text-white font-bold uppercase">
+              <tr>
+                <th class="px-3 py-2.5 text-left">Producto</th>
+                <th class="px-3 py-2.5 text-right">Volumen Proy.</th>
+                <th class="px-3 py-2.5 text-right">MD Unit. (S/)</th>
+                <th class="px-3 py-2.5 text-right">MOD Unit. (S/)</th>
+                <th class="px-3 py-2.5 text-right">CIF Unit. (S/)</th>
+                <th class="px-3 py-2.5 text-right">Costo Unit. Total (S/)</th>
+                <th class="px-3 py-2.5 text-right">CIF Total Absorbido (S/)</th>
+              </tr>
+            </thead>
+            <tbody id="global-absorption-body" class="divide-y divide-slate-200 bg-white"></tbody>
+            <tfoot id="global-absorption-foot" class="bg-slate-100 font-bold text-slate-900"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MÓDULO 5: CONSOLIDACIÓN Y EMISIÓN DE LA TARJETA DE COSTOS (OFICIAL)   -->
+    <!-- ===================================================================== -->
+    <section id="module-5" class="hidden space-y-6">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-slate-200">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Módulo 5 — Documento Técnico Oficial</span>
+            <h2 class="text-lg font-bold text-slate-900">Consolidación y Emisión de la Tarjeta de Costos (Formato UPC 2026)</h2>
+            <p class="text-xs text-slate-500">Documento técnico monoespaciado listo para auditoría académica, exportación TXT o impresión directa.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="tarjeta-product-select" onchange="updateSelectedProduct(this.value)"
+              class="px-3 py-2 text-xs font-bold border border-slate-300 rounded-lg bg-white text-slate-800"></select>
+            <button onclick="copyTarjetaToClipboard()" class="px-3.5 py-2 text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white rounded-lg transition cursor-pointer">
+              Copiar Texto
+            </button>
+            <button onclick="downloadTarjetaTXT()" class="px-3.5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition cursor-pointer">
+              Descargar .TXT
+            </button>
+            <button onclick="window.print()" class="px-3.5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition cursor-pointer">
+              Imprimir / PDF
+            </button>
+          </div>
+        </div>
+
+        <div id="copy-feedback" class="hidden mt-3 px-4 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+          Tarjeta de Costos copiada al portapapeles correctamente.
+        </div>
+
+        <div id="printable-tarjeta-area" class="mt-6 flex justify-center">
+          <div class="bg-slate-950 text-slate-100 p-6 sm:p-8 rounded-xl shadow-xl border border-slate-800 max-w-full overflow-x-auto">
+            <pre id="official-tarjeta-pre" class="tarjeta-pre text-emerald-300"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MÓDULO 6: SIMULADOR "WHAT-IF" (ANÁLISIS DE SENSIBILIDAD Y ESCENARIOS) -->
+    <!-- ===================================================================== -->
+    <section id="module-6" class="hidden space-y-6">
+      <!-- Encabezado y Escenarios Rápidos -->
+      <div class="bg-white rounded-xl shadow-sm border border-violet-200 p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-slate-200">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-violet-600">Módulo 6 — Ingeniería de Decisiones</span>
+            <h2 class="text-lg font-bold text-slate-900">Simulador "What-If" (Análisis de Sensibilidad Industrial y Estrés Financiero)</h2>
+            <p class="text-xs text-slate-500">Simule choques operativos, laborales y de mercado sin alterar el Caso Base. Compare tasas, absorción CIF y márgenes en tiempo real.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="whatif-product-select" onchange="updateSelectedProduct(this.value)"
+              class="px-3 py-1.5 text-xs font-bold border border-violet-300 rounded-lg bg-violet-50 text-violet-900"></select>
+            <button onclick="resetWhatIf()" class="px-3 py-1.5 text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg transition cursor-pointer">
+              Resetear (0%)
+            </button>
+            <button onclick="applyWhatIfToBase()" class="px-3.5 py-1.5 text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white rounded-lg shadow-xs transition cursor-pointer">
+              Aplicar Escenario al Caso Base
+            </button>
+          </div>
+        </div>
+
+        <!-- Botones de Presets Ejecutivos -->
+        <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-bold text-slate-600 mr-1">Escenarios Preconfigurados:</span>
+          <button onclick="applyWhatIfPreset('base')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold border border-slate-300 cursor-pointer">
+            1. Equilibrio Base (0%)
+          </button>
+          <button onclick="applyWhatIfPreset('inflation_rmv')" class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold border border-amber-300 cursor-pointer">
+            2. Alza RMV (+10%) e Insumos (+12%)
+          </button>
+          <button onclick="applyWhatIfPreset('crisis_demand')" class="px-2.5 py-1 rounded-full bg-red-50 hover:bg-red-100 text-red-800 font-semibold border border-red-300 cursor-pointer">
+            3. Contracción Demanda (-25%) y Baja Eficiencia (75%)
+          </button>
+          <button onclick="applyWhatIfPreset('lean_scale')" class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold border border-emerald-300 cursor-pointer">
+            4. Mejora Lean (Efic. 96%, Vol. +30%, CIF -8%)
+          </button>
+        </div>
+
+        <!-- Panel de Controles / Sliders What-If -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-5">
+          <!-- Slider 1: Materiales Directos -->
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <div class="flex justify-between items-center text-xs mb-1.5">
+              <span class="font-bold text-slate-800">1. Variación Precio MD (%)</span>
+              <span id="wf-label-md" class="font-mono-code font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-blue-700">0.0%</span>
+            </div>
+            <input type="range" id="wf-slider-md" min="-30" max="50" step="0.5" value="0"
+              oninput="updateWhatIfParam('mdDeltaPct', this.value)" class="w-full accent-violet-600 cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+              <span>-30% (Deflación)</span><span>0%</span><span>+50% (Alza Insumos)</span>
+            </div>
+          </div>
+
+          <!-- Slider 2: Sueldo Bruto / Planilla -->
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <div class="flex justify-between items-center text-xs mb-1.5">
+              <span class="font-bold text-slate-800">2. Variación Sueldo Planilla (%)</span>
+              <span id="wf-label-sueldo" class="font-mono-code font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-blue-700">0.0%</span>
+            </div>
+            <input type="range" id="wf-slider-sueldo" min="-15" max="40" step="0.5" value="0"
+              oninput="updateWhatIfParam('sueldoDeltaPct', this.value)" class="w-full accent-violet-600 cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+              <span>-15%</span><span id="wf-sueldo-preview">S/ 1,130.00</span><span>+40% (Alza RMV)</span>
+            </div>
+          </div>
+
+          <!-- Slider 3: Eficiencia Operativa -->
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <div class="flex justify-between items-center text-xs mb-1.5">
+              <span class="font-bold text-slate-800">3. Eficiencia Operativa (%)</span>
+              <span id="wf-label-eficiencia" class="font-mono-code font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-emerald-700">90.0%</span>
+            </div>
+            <input type="range" id="wf-slider-eficiencia" min="50" max="100" step="0.5" value="90"
+              oninput="updateWhatIfParam('eficienciaSimulada', this.value)" class="w-full accent-violet-600 cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+              <span>50% (Cuello Botella)</span><span>Base: <span id="wf-ef-base">90%</span></span><span>100% (Estándar)</span>
+            </div>
+          </div>
+
+          <!-- Slider 4: Volumen de Producción -->
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <div class="flex justify-between items-center text-xs mb-1.5">
+              <span class="font-bold text-slate-800">4. Variación Volumen Producción (%)</span>
+              <span id="wf-label-volumen" class="font-mono-code font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-indigo-700">0.0%</span>
+            </div>
+            <input type="range" id="wf-slider-volumen" min="-50" max="80" step="1" value="0"
+              oninput="updateWhatIfParam('volumenDeltaPct', this.value)" class="w-full accent-violet-600 cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+              <span>-50% (Subutilización)</span><span>0%</span><span>+80% (Escala)</span>
+            </div>
+          </div>
+
+          <!-- Slider 5: CIF Totales de Planta -->
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <div class="flex justify-between items-center text-xs mb-1.5">
+              <span class="font-bold text-slate-800">5. Variación CIF de Planta (%)</span>
+              <span id="wf-label-cif" class="font-mono-code font-bold px-2 py-0.5 rounded bg-white border border-slate-300 text-amber-700">0.0%</span>
+            </div>
+            <input type="range" id="wf-slider-cif" min="-30" max="50" step="0.5" value="0"
+              oninput="updateWhatIfParam('cifDeltaPct', this.value)" class="w-full accent-violet-600 cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+              <span>-30% (Ahorro Fijo)</span><span>0%</span><span>+50% (Tarifas/Alq.)</span>
+            </div>
+          </div>
+
+          <!-- Selector 6: Método Distribución Secundaria -->
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-col justify-between">
+            <div class="flex justify-between items-center text-xs mb-1.5">
+              <span class="font-bold text-slate-800">6. Método Fase 2 Simulado</span>
+              <span class="text-[10px] font-semibold text-violet-700">Comparador</span>
+            </div>
+            <select id="wf-select-method" onchange="updateWhatIfParam('secondaryMethodOverride', this.value)"
+              class="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white text-slate-800">
+              <option value="BASE">Mantener Método del Caso Base</option>
+              <option value="direct">Forzar Método Directo</option>
+              <option value="stepdown">Forzar Método Escalonado</option>
+              <option value="algebraic">Forzar Método Algebraico</option>
+            </select>
+            <div class="text-[10px] text-slate-500 mt-1">
+              Evalúa sensibilidad al método de reparto auxiliar.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPIs Comparativos: Caso Base vs What-If -->
+      <div id="whatif-kpi-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <!-- Gráficos What-If -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-6 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <span class="text-xs font-bold uppercase tracking-wider text-violet-600">Comparativa Estructural</span>
+          <h3 class="text-base font-bold text-slate-900">Caso Base vs. Escenario What-If (S/ por Unidad)</h3>
+          <div class="relative h-64 w-full mt-3">
+            <canvas id="whatIfBarChart"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Curva de Apalancamiento Operativo</span>
+          <h3 class="text-base font-bold text-slate-900">Sensibilidad del Costo Unitario ante Variación de Volumen</h3>
+          <div class="relative h-64 w-full mt-3">
+            <canvas id="whatIfCurveChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla Comparativa Multi-Producto -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <h3 class="text-sm font-bold text-slate-800 mb-3">Matriz de Impacto What-If por Producto y Orden de Producción (OP)</h3>
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="min-w-full divide-y divide-slate-200 text-xs">
+            <thead class="bg-slate-900 text-white font-bold uppercase">
+              <tr>
+                <th class="px-3 py-2.5 text-left">Producto</th>
+                <th class="px-3 py-2.5 text-right">Costo Unit. Base</th>
+                <th class="px-3 py-2.5 text-right">MD What-If</th>
+                <th class="px-3 py-2.5 text-right">MOD What-If</th>
+                <th class="px-3 py-2.5 text-right">CIF What-If</th>
+                <th class="px-3 py-2.5 text-right bg-violet-950 text-violet-200">Costo Unit. What-If</th>
+                <th class="px-3 py-2.5 text-right">Variación (S/)</th>
+                <th class="px-3 py-2.5 text-right">Variación (%)</th>
+                <th class="px-3 py-2.5 text-right">Margen Bruto Real OP*</th>
+              </tr>
+            </thead>
+            <tbody id="whatif-comparison-body" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+        <p class="text-[11px] text-slate-500 mt-2">
+          *Margen Bruto Real OP asumiendo que se mantiene fijo el Valor de Venta Unitario cotizado en el Caso Base (Módulo 4.2).
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+      <span><strong>SICI-UPC</strong> — Simulador Inteligente de Costeo Holístico Industrial + What-If (Normativa Perú 2026)</span>
+      <span>Cálculos en Soles (S/) sin IGV • Precisión Flotante • Tasas a 4 Decimales</span>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MOTOR JAVASCRIPT ES6+ (LÓGICA CONTABLE, ALGEBRAICA Y WHAT-IF)         -->
+  <!-- ===================================================================== -->
+  <script>
+    'use strict';
+
+    // -------------------------------------------------------------------------
+    // 1. ESTADO GLOBAL Y ESCENARIO BASE UPC 2026
+    // -------------------------------------------------------------------------
+    function createDefaultState() {
+      return {
+        meta: {
+          empresa: 'Manufactura Industrial Andina S.A.C.',
+          periodo: 'Noviembre 2026'
+        },
+        activeTab: 1,
+        selectedProductId: 'P1',
+        mdFilterProductId: 'ALL',
+        labor: {
+          sueldoBruto: 1130.00,
+          coefCargas: 0.826464,
+          numOperarios: 14,
+          horasSemanales: 48,
+          eficienciaPct: 90,
+          ausentismoPct: 5
+        },
+        products: [
+          {
+            id: 'P1',
+            nombre: 'Botín Industrial Cuero Pro',
+            unidadCostos: '1 Par',
+            volumen: 2500
+          },
+          {
+            id: 'P2',
+            nombre: 'Zapato Ejecutivo Urbano',
+            unidadCostos: '1 Par',
+            volumen: 3500
+          }
+        ],
+        processes: [
+          { id: 'AUX1', nombre: 'Mantenimiento Industrial', tipo: 'auxiliary', baseCif: 'HH' },
+          { id: 'AUX2', nombre: 'Control Calidad y Energía', tipo: 'auxiliary', baseCif: 'HH' },
+          { id: 'PROC1', nombre: 'Corte y Troquelado', tipo: 'productive', baseCif: 'HM' },
+          { id: 'PROC2', nombre: 'Aparado y Costura', tipo: 'productive', baseCif: 'HH' },
+          { id: 'PROC3', nombre: 'Montaje y Acabado', tipo: 'productive', baseCif: 'HH' }
+        ],
+        materials: [
+          {
+            id: 'M1',
+            productId: 'P1',
+            processId: 'PROC1',
+            nombre: 'Cuero Nobuck Calibre 2.0',
+            unidad: 'pie2',
+            consumo: 3.20,
+            precioIngresado: 12.50,
+            incluyeIGV: false
+          },
+          {
+            id: 'M2',
+            productId: 'P1',
+            processId: 'PROC2',
+            nombre: 'Puntera Acero e Hilo Nylon',
+            unidad: 'Kit',
+            consumo: 1.00,
+            precioIngresado: 6.50,
+            incluyeIGV: false
+          },
+          {
+            id: 'M3',
+            productId: 'P1',
+            processId: 'PROC3',
+            nombre: 'Suela Antideslizante PU',
+            unidad: 'Par',
+            consumo: 1.00,
+            precioIngresado: 18.88,
+            incluyeIGV: true
+          },
+          {
+            id: 'M4',
+            productId: 'P2',
+            processId: 'PROC1',
+            nombre: 'Cuero Napa Liso Selecto',
+            unidad: 'pie2',
+            consumo: 2.50,
+            precioIngresado: 11.00,
+            incluyeIGV: false
+          },
+          {
+            id: 'M5',
+            productId: 'P2',
+            processId: 'PROC2',
+            nombre: 'Forro Badana e Insumos',
+            unidad: 'Kit',
+            consumo: 1.00,
+            precioIngresado: 4.80,
+            incluyeIGV: false
+          },
+          {
+            id: 'M6',
+            productId: 'P2',
+            processId: 'PROC3',
+            nombre: 'Planta Neolite y Taco',
+            unidad: 'Par',
+            consumo: 1.00,
+            precioIngresado: 14.16,
+            incluyeIGV: true
+          }
+        ],
+        standardTimes: {
+          'P1_PROC1': { stdHH: 13.50, stdHM: 10.80 },
+          'P1_PROC2': { stdHH: 22.50, stdHM: 9.00 },
+          'P1_PROC3': { stdHH: 18.00, stdHM: 7.20 },
+          'P2_PROC1': { stdHH: 10.80, stdHM: 9.00 },
+          'P2_PROC2': { stdHH: 18.00, stdHM: 7.20 },
+          'P2_PROC3': { stdHH: 14.40, stdHM: 5.40 }
+        },
+        cifItems: [
+          {
+            id: 'CIF1',
+            concepto: 'Energía Eléctrica Trifásica Planta',
+            baseLabel: 'kWh instalados',
+            monto: 12000.00,
+            dist: { AUX1: 10, AUX2: 15, PROC1: 35, PROC2: 25, PROC3: 15 }
+          },
+          {
+            id: 'CIF2',
+            concepto: 'Depreciación Maquinaria y Equipos',
+            baseLabel: 'Valor Activos',
+            monto: 18500.00,
+            dist: { AUX1: 15, AUX2: 5, PROC1: 45, PROC2: 20, PROC3: 15 }
+          },
+          {
+            id: 'CIF3',
+            concepto: 'Alquiler de Nave Industrial',
+            baseLabel: 'Área (m2)',
+            monto: 15000.00,
+            dist: { AUX1: 10, AUX2: 10, PROC1: 25, PROC2: 30, PROC3: 25 }
+          },
+          {
+            id: 'CIF4',
+            concepto: 'Sueldos Supervisión y Jefatura Planta',
+            baseLabel: 'N° Trabajadores',
+            monto: 14000.00,
+            dist: { AUX1: 15, AUX2: 20, PROC1: 20, PROC2: 25, PROC3: 20 }
+          },
+          {
+            id: 'CIF5',
+            concepto: 'Repuestos, Lubricantes y Mantenimiento',
+            baseLabel: 'Órdenes Mant.',
+            monto: 6500.00,
+            dist: { AUX1: 40, AUX2: 10, PROC1: 25, PROC2: 15, PROC3: 10 }
+          },
+          {
+            id: 'CIF6',
+            concepto: 'Seguros Industriales y SCTR Indirecto',
+            baseLabel: 'Riesgo / Planilla',
+            monto: 4000.00,
+            dist: { AUX1: 10, AUX2: 10, PROC1: 25, PROC2: 30, PROC3: 25 }
+          }
+        ],
+        secondaryMethod: 'direct',
+        secondaryDirectDrivers: {
+          AUX1: { PROC1: 50, PROC2: 30, PROC3: 20 },
+          AUX2: { PROC1: 25, PROC2: 40, PROC3: 35 }
+        },
+        secondaryFullDrivers: {
+          AUX1: { AUX1: 0, AUX2: 10, PROC1: 45, PROC2: 25, PROC3: 20 },
+          AUX2: { AUX1: 15, AUX2: 0, PROC1: 20, PROC2: 35, PROC3: 30 }
+        },
+        opConfig: {
+          codigo: 'OP-2026-014',
+          cantidad: 500,
+          margenPct: 35
+        },
+        whatIf: {
+          mdDeltaPct: 0,
+          sueldoDeltaPct: 0,
+          eficienciaSimulada: 90,
+          volumenDeltaPct: 0,
+          cifDeltaPct: 0,
+          secondaryMethodOverride: 'BASE'
+        }
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // CASO DEMO 2: LUJAN GROUP S.A.C. (TB3 - Grupo 8, Costeo de Operaciones)
+    // Unidad de costos: 1 Millar de cajas. Sin procesos auxiliares (3 productivos).
+    // -------------------------------------------------------------------------
+    function createLujanState() {
+      const P = ['PROC1', 'PROC2', 'PROC3'];
+      const dist = { PROC1: 18, PROC2: 37, PROC3: 45 };
+      return {
+        meta: { empresa: 'Lujan Group S.A.C.', periodo: 'Mensual (Caso TB3)' },
+        activeTab: 1,
+        selectedProductId: 'P1',
+        mdFilterProductId: 'ALL',
+        labor: {
+          sueldoBruto: 1825.00,
+          coefCargas: 0.472222,
+          numOperarios: 20,
+          horasSemanales: 48,
+          eficienciaPct: 100,
+          ausentismoPct: 0
+        },
+        products: [
+          { id: 'P1', nombre: 'Caja de Agua 20 L (Aqua Sur)', unidadCostos: '1 Millar', volumen: 33.6 },
+          { id: 'P2', nombre: 'Caja de Pizza Octogonal (Quattro)', unidadCostos: '1 Millar', volumen: 95 },
+          { id: 'P3', nombre: 'Caja E-commerce (Inat Store)', unidadCostos: '1 Millar', volumen: 120 }
+        ],
+        processes: [
+          { id: 'PROC1', nombre: 'Impresión / Laminado', tipo: 'productive', baseCif: 'HH' },
+          { id: 'PROC2', nombre: 'Troquelado', tipo: 'productive', baseCif: 'HH' },
+          { id: 'PROC3', nombre: 'Armado Manual', tipo: 'productive', baseCif: 'HH' }
+        ],
+        materials: [
+          { id: 'M1', productId: 'P1', processId: 'PROC1', nombre: 'Papel kraft (neto de desperdicio recuperado)', unidad: 'Tonelada', consumo: 0.357142857, precioIngresado: 2505.00, incluyeIGV: false },
+          { id: 'M2', productId: 'P2', processId: 'PROC1', nombre: 'Papel kraft (neto de desperdicio recuperado)', unidad: 'Tonelada', consumo: 0.168421053, precioIngresado: 2505.00, incluyeIGV: false },
+          { id: 'M3', productId: 'P3', processId: 'PROC1', nombre: 'Papel kraft (neto de desperdicio recuperado)', unidad: 'Tonelada', consumo: 0.100000000, precioIngresado: 2505.00, incluyeIGV: false }
+        ],
+        standardTimes: {
+          'P1_PROC1': { stdHH: 47.16, stdHM: 0 },
+          'P1_PROC2': { stdHH: 19.86, stdHM: 0 },
+          'P1_PROC3': { stdHH: 770.46, stdHM: 0 },
+          'P2_PROC1': { stdHH: 16.38, stdHM: 0 },
+          'P2_PROC2': { stdHH: 15.12, stdHM: 0 },
+          'P2_PROC3': { stdHH: 397.98, stdHM: 0 },
+          'P3_PROC1': { stdHH: 0, stdHM: 0 },
+          'P3_PROC2': { stdHH: 14.34, stdHM: 0 },
+          'P3_PROC3': { stdHH: 302.04, stdHM: 0 }
+        },
+        cifItems: [
+          { id: 'CIF1', concepto: 'Alquiler de planta (Lurín)', baseLabel: 'Área (m2)', monto: 16000.00, dist: { ...dist } },
+          { id: 'CIF2', concepto: 'Recojo de basura y residuos (2 v/sem)', baseLabel: 'Servicio', monto: 2000.00, dist: { ...dist } },
+          { id: 'CIF3', concepto: 'Mano de obra indirecta (con beneficios de ley)', baseLabel: 'N° Trabajadores', monto: 11113.41, dist: { ...dist } },
+          { id: 'CIF4', concepto: 'Energía eléctrica', baseLabel: 'kWh', monto: 12000.00, dist: { ...dist } }
+        ],
+        secondaryMethod: 'direct',
+        secondaryDirectDrivers: {},
+        secondaryFullDrivers: {},
+        opConfig: { codigo: 'OP-LUJAN-001', cantidad: 10, margenPct: 15 },
+        whatIf: {
+          mdDeltaPct: 0,
+          sueldoDeltaPct: 0,
+          eficienciaSimulada: 100,
+          volumenDeltaPct: 0,
+          cifDeltaPct: 0,
+          secondaryMethodOverride: 'BASE'
+        }
+      };
+    }
+
+    let STATE = createDefaultState();
+    let LAST_RESULTS = null;
+    let COST_CHART = null;
+    let WHATIF_BAR_CHART = null;
+    let WHATIF_CURVE_CHART = null;
+
+    // -------------------------------------------------------------------------
+    // 2. UTILIDADES DE FORMATEO Y PRECISIÓN
+    // -------------------------------------------------------------------------
+    function fmtPEN(val, withPrefix = true) {
+      const num = Number(val) || 0;
+      const formatted = num.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+      return withPrefix ? `S/ ${formatted}` : formatted;
+    }
+
+    function fmtSignedPEN(val) {
+      const num = Number(val) || 0;
+      const sign = num > 0.0001 ? '+' : '';
+      return `${sign}${fmtPEN(num)}`;
+    }
+
+    function fmtPlain2(val) {
+      return (Number(val) || 0).toFixed(2);
+    }
+
+    function fmtRate(val) {
+      return (Number(val) || 0).toFixed(4);
+    }
+
+    function fmtNum(val, dec = 2) {
+      return (Number(val) || 0).toLocaleString('en-US', {
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec
+      });
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function uid(prefix) {
+      return `${prefix}_${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    }
+
+    function getProductiveProcesses(st = STATE) {
+      return st.processes.filter(p => p.tipo === 'productive');
+    }
+
+    function getAuxiliaryProcesses(st = STATE) {
+      return st.processes.filter(p => p.tipo === 'auxiliary');
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. MOTOR DE VALIDACIÓN INTEGRAL (BLOQUEO DE ERRORES)
+    // -------------------------------------------------------------------------
+    function validateModel(st = STATE) {
+      const errors = [];
+      const prodProcs = getProductiveProcesses(st);
+      const auxProcs = getAuxiliaryProcesses(st);
+
+      if (st.products.length === 0) {
+        errors.push('Debe existir al menos un producto definido en el Módulo 1.1.');
+      }
+      if (prodProcs.length === 0) {
+        errors.push('Debe existir al menos un proceso productivo en el Módulo 1.1.');
+      }
+
+      const L = st.labor;
+      if (!(L.sueldoBruto > 0)) errors.push('El Sueldo Bruto Mensual debe ser mayor a S/ 0.00.');
+      if (L.coefCargas < 0) errors.push('El Coeficiente de Cargas Sociales no puede ser negativo.');
+      if (!(L.horasSemanales > 0)) errors.push('Las horas semanales deben ser mayores a 0.');
+      if (!(L.eficienciaPct > 0 && L.eficienciaPct <= 100)) {
+        errors.push('El % de Eficiencia debe estar entre 1% y 100% (evita división por cero).');
+      }
+      if (L.ausentismoPct < 0 || L.ausentismoPct >= 100) {
+        errors.push('El % de Ausentismo debe ser menor a 100%.');
+      }
+
+      st.products.forEach(p => {
+        if (!(p.volumen > 0)) {
+          errors.push(`El volumen proyectado del producto "${p.nombre}" debe ser mayor a 0.`);
+        }
+      });
+
+      st.cifItems.forEach(item => {
+        if (item.monto < 0) {
+          errors.push(`La partida CIF "${item.concepto}" tiene un monto negativo.`);
+        }
+        let rowSum = 0;
+        st.processes.forEach(proc => {
+          rowSum += Number(item.dist[proc.id] || 0);
+        });
+        if (Math.abs(rowSum - 100) > 0.001) {
+          errors.push(`Distribución Primaria CIF "${item.concepto}": suma ${rowSum.toFixed(2)}% (debe sumar exactamente 100.00%).`);
+        }
+      });
+
+      if (auxProcs.length > 0) {
+        if (st.secondaryMethod === 'direct') {
+          auxProcs.forEach(aux => {
+            const row = st.secondaryDirectDrivers[aux.id] || {};
+            let sum = 0;
+            prodProcs.forEach(pp => { sum += Number(row[pp.id] || 0); });
+            if (Math.abs(sum - 100) > 0.001) {
+              errors.push(`Distribución Secundaria (Método Directo) para "${aux.nombre}": suma ${sum.toFixed(2)}% (debe sumar 100.00%).`);
+            }
+          });
+        } else if (st.secondaryMethod === 'stepdown') {
+          auxProcs.forEach((aux, idx) => {
+            const row = st.secondaryFullDrivers[aux.id] || {};
+            let downstreamSum = 0;
+            for (let j = idx + 1; j < auxProcs.length; j++) {
+              downstreamSum += Number(row[auxProcs[j].id] || 0);
+            }
+            prodProcs.forEach(pp => {
+              downstreamSum += Number(row[pp.id] || 0);
+            });
+            if (downstreamSum <= 0.0001) {
+              errors.push(`Distribución Escalonada para "${aux.nombre}": los procesos posteriores suman 0% (división por cero).`);
+            }
+          });
+        } else if (st.secondaryMethod === 'algebraic') {
+          auxProcs.forEach(aux => {
+            const row = st.secondaryFullDrivers[aux.id] || {};
+            let sum = 0;
+            st.processes.forEach(target => {
+              if (target.id !== aux.id) {
+                sum += Number(row[target.id] || 0);
+              }
+            });
+            if (Math.abs(sum - 100) > 0.001) {
+              errors.push(`Distribución Algebraica para "${aux.nombre}": los servicios transferidos suman ${sum.toFixed(2)}% (debe sumar 100.00%).`);
+            }
+          });
+        }
+      }
+
+      prodProcs.forEach(pp => {
+        let totalMin = 0;
+        const eff = st.labor.eficienciaPct / 100;
+        st.products.forEach(prod => {
+          const key = `${prod.id}_${pp.id}`;
+          const stTime = st.standardTimes[key] || { stdHH: 0, stdHM: 0 };
+          const stdSelected = pp.baseCif === 'HM' ? Number(stTime.stdHM || 0) : Number(stTime.stdHH || 0);
+          totalMin += (prod.volumen * (stdSelected / eff));
+        });
+        if (totalMin <= 0.00001) {
+          errors.push(`El proceso productivo "${pp.nombre}" tiene 0 minutos de actividad base (${pp.baseCif}). Ajuste los tiempos estándar.`);
+        }
+      });
+
+      return errors;
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. MOTOR DE CÁLCULO CONTABLE E INGENIERÍA DE COSTOS (UPC 2026)
+    // -------------------------------------------------------------------------
+    function solveLinearSystem(A, b) {
+      const n = b.length;
+      const M = A.map((row, i) => [...row, b[i]]);
+
+      for (let col = 0; col < n; col++) {
+        let maxRow = col;
+        for (let row = col + 1; row < n; row++) {
+          if (Math.abs(M[row][col]) > Math.abs(M[maxRow][col])) {
+            maxRow = row;
+          }
+        }
+        if (Math.abs(M[maxRow][col]) < 1e-12) {
+          return null;
+        }
+        [M[col], M[maxRow]] = [M[maxRow], M[col]];
+
+        for (let row = col + 1; row < n; row++) {
+          const factor = M[row][col] / M[col][col];
+          for (let k = col; k <= n; k++) {
+            M[row][k] -= factor * M[col][k];
+          }
+        }
+      }
+
+      const x = new Array(n).fill(0);
+      for (let i = n - 1; i >= 0; i--) {
+        let sum = M[i][n];
+        for (let j = i + 1; j < n; j++) {
+          sum -= M[i][j] * x[j];
+        }
+        x[i] = sum / M[i][i];
+      }
+      return x;
+    }
+
+    function runCostingEngine(st = STATE) {
+      const errors = validateModel(st);
+      if (errors.length > 0) {
+        return { valid: false, errors };
+      }
+
+      const prodProcs = getProductiveProcesses(st);
+      const auxProcs = getAuxiliaryProcesses(st);
+      const L = st.labor;
+
+      // A. Motor Laboral MOD
+      const costoMensualPorOperario = L.sueldoBruto * (1 + L.coefCargas);
+      const factorMensualSemanas = 30 / 7;
+      const horasMesPorOperario = L.horasSemanales * factorMensualSemanas;
+      const minutosMesPorOperario = horasMesPorOperario * 60;
+      const minutosEfectivosAusentismo = minutosMesPorOperario * (1 - L.ausentismoPct / 100);
+      const eficiencia = L.eficienciaPct / 100;
+
+      const tasaMODMin = costoMensualPorOperario / minutosMesPorOperario;
+      const tasaMODHora = tasaMODMin * 60;
+
+      const laborResult = {
+        costoMensualPorOperario,
+        factorMensualSemanas,
+        horasMesPorOperario,
+        minutosMesPorOperario,
+        minutosEfectivosAusentismo,
+        eficiencia,
+        tasaMODMin,
+        tasaMODHora
+      };
+
+      // B. Distribución Primaria CIF (Fase 1)
+      const primaryTotals = {};
+      st.processes.forEach(p => { primaryTotals[p.id] = 0; });
+      let totalPlantCIF = 0;
+
+      const cifRowsCalculated = st.cifItems.map(item => {
+        const monto = Number(item.monto || 0);
+        totalPlantCIF += monto;
+        const allocated = {};
+        st.processes.forEach(p => {
+          const pct = Number(item.dist[p.id] || 0) / 100;
+          const val = monto * pct;
+          allocated[p.id] = val;
+          primaryTotals[p.id] += val;
+        });
+        return { ...item, monto, allocated };
+      });
+
+      // C. Distribución Secundaria CIF (Fase 2)
+      const secondaryTransfers = {};
+      const secondaryReceived = {};
+      const secondarySent = {};
+      const finalProcessCIF = {};
+
+      st.processes.forEach(p => {
+        secondaryReceived[p.id] = 0;
+        secondarySent[p.id] = 0;
+        finalProcessCIF[p.id] = primaryTotals[p.id];
+      });
+      auxProcs.forEach(a => {
+        secondaryTransfers[a.id] = {};
+        st.processes.forEach(target => { secondaryTransfers[a.id][target.id] = 0; });
+      });
+
+      if (auxProcs.length > 0) {
+        if (st.secondaryMethod === 'direct') {
+          auxProcs.forEach(aux => {
+            const amountToDistribute = primaryTotals[aux.id];
+            const row = st.secondaryDirectDrivers[aux.id] || {};
+            prodProcs.forEach(pp => {
+              const pct = Number(row[pp.id] || 0) / 100;
+              const val = amountToDistribute * pct;
+              secondaryTransfers[aux.id][pp.id] = val;
+              secondaryReceived[pp.id] += val;
+            });
+            secondarySent[aux.id] = amountToDistribute;
+            finalProcessCIF[aux.id] = primaryTotals[aux.id] - secondarySent[aux.id];
+          });
+          prodProcs.forEach(pp => {
+            finalProcessCIF[pp.id] = primaryTotals[pp.id] + secondaryReceived[pp.id];
+          });
+
+        } else if (st.secondaryMethod === 'stepdown') {
+          const runningBalance = {};
+          auxProcs.forEach(a => { runningBalance[a.id] = primaryTotals[a.id]; });
+
+          auxProcs.forEach((aux, idx) => {
+            const amountToDistribute = runningBalance[aux.id];
+            const row = st.secondaryFullDrivers[aux.id] || {};
+
+            let downstreamPctSum = 0;
+            for (let j = idx + 1; j < auxProcs.length; j++) {
+              downstreamPctSum += Number(row[auxProcs[j].id] || 0);
+            }
+            prodProcs.forEach(pp => {
+              downstreamPctSum += Number(row[pp.id] || 0);
+            });
+
+            for (let j = idx + 1; j < auxProcs.length; j++) {
+              const targetAux = auxProcs[j];
+              const share = Number(row[targetAux.id] || 0) / downstreamPctSum;
+              const val = amountToDistribute * share;
+              secondaryTransfers[aux.id][targetAux.id] = val;
+              secondaryReceived[targetAux.id] += val;
+              runningBalance[targetAux.id] += val;
+            }
+            prodProcs.forEach(pp => {
+              const share = Number(row[pp.id] || 0) / downstreamPctSum;
+              const val = amountToDistribute * share;
+              secondaryTransfers[aux.id][pp.id] = val;
+              secondaryReceived[pp.id] += val;
+            });
+
+            secondarySent[aux.id] = amountToDistribute;
+            runningBalance[aux.id] = 0;
+            finalProcessCIF[aux.id] = primaryTotals[aux.id] + secondaryReceived[aux.id] - secondarySent[aux.id];
+          });
+
+          prodProcs.forEach(pp => {
+            finalProcessCIF[pp.id] = primaryTotals[pp.id] + secondaryReceived[pp.id];
+          });
+
+        } else if (st.secondaryMethod === 'algebraic') {
+          const m = auxProcs.length;
+          const IminusR = Array.from({ length: m }, () => new Array(m).fill(0));
+          const P = auxProcs.map(a => primaryTotals[a.id]);
+
+          for (let i = 0; i < m; i++) {
+            for (let j = 0; j < m; j++) {
+              if (i === j) {
+                IminusR[i][j] = 1;
+              } else {
+                const giver = auxProcs[j];
+                const receiver = auxProcs[i];
+                const pct = Number((st.secondaryFullDrivers[giver.id] || {})[receiver.id] || 0) / 100;
+                IminusR[i][j] = -pct;
+              }
+            }
+          }
+
+          const X = solveLinearSystem(IminusR, P);
+          if (!X) {
+            return { valid: false, errors: ['El sistema de ecuaciones del Método Algebraico es singular.'] };
+          }
+
+          auxProcs.forEach((giver, j) => {
+            const totalReciprocatedCost = X[j];
+            const row = st.secondaryFullDrivers[giver.id] || {};
+            st.processes.forEach(target => {
+              if (target.id !== giver.id) {
+                const pct = Number(row[target.id] || 0) / 100;
+                const val = totalReciprocatedCost * pct;
+                secondaryTransfers[giver.id][target.id] = val;
+                secondaryReceived[target.id] += val;
+              }
+            });
+            secondarySent[giver.id] = totalReciprocatedCost;
+          });
+
+          auxProcs.forEach(a => {
+            finalProcessCIF[a.id] = primaryTotals[a.id] + secondaryReceived[a.id] - secondarySent[a.id];
+          });
+          prodProcs.forEach(pp => {
+            finalProcessCIF[pp.id] = primaryTotals[pp.id] + secondaryReceived[pp.id];
+          });
+        }
+      }
+
+      let maxAuxResidual = 0;
+      auxProcs.forEach(a => {
+        maxAuxResidual = Math.max(maxAuxResidual, Math.abs(finalProcessCIF[a.id]));
+      });
+      let sumProductiveFinalCIF = 0;
+      prodProcs.forEach(pp => {
+        sumProductiveFinalCIF += finalProcessCIF[pp.id];
+      });
+
+      // D. Tiempos Reales Totales y Tasas CIF
+      const activityByProductProcess = {};
+      const processActivityTotals = {};
+
+      prodProcs.forEach(pp => {
+        processActivityTotals[pp.id] = {
+          totalMinHH: 0,
+          totalHorasHH: 0,
+          totalMinHM: 0,
+          totalHorasHM: 0,
+          baseTotalMin: 0,
+          baseTotalHoras: 0,
+          tasaCIFMin: 0,
+          tasaCIFHora: 0
+        };
+      });
+
+      st.products.forEach(prod => {
+        prodProcs.forEach(pp => {
+          const key = `${prod.id}_${pp.id}`;
+          const stTime = st.standardTimes[key] || { stdHH: 0, stdHM: 0 };
+          const stdHH = Number(stTime.stdHH || 0);
+          const stdHM = Number(stTime.stdHM || 0);
+
+          const realHHUnit = stdHH / eficiencia;
+          const realHMUnit = stdHM / eficiencia;
+
+          const totalMinHH = prod.volumen * realHHUnit;
+          const totalMinHM = prod.volumen * realHMUnit;
+
+          activityByProductProcess[key] = {
+            stdHH,
+            stdHM,
+            realHHUnit,
+            realHMUnit,
+            totalMinHH,
+            totalMinHM
+          };
+
+          processActivityTotals[pp.id].totalMinHH += totalMinHH;
+          processActivityTotals[pp.id].totalHorasHH += totalMinHH / 60;
+          processActivityTotals[pp.id].totalMinHM += totalMinHM;
+          processActivityTotals[pp.id].totalHorasHM += totalMinHM / 60;
+        });
+      });
+
+      prodProcs.forEach(pp => {
+        const totals = processActivityTotals[pp.id];
+        const baseMin = pp.baseCif === 'HM' ? totals.totalMinHM : totals.totalMinHH;
+        const baseHoras = baseMin / 60;
+        const cifProc = finalProcessCIF[pp.id];
+        const tasaCIFMin = cifProc / baseMin;
+        const tasaCIFHora = tasaCIFMin * 60;
+
+        totals.baseTotalMin = baseMin;
+        totals.baseTotalHoras = baseHoras;
+        totals.tasaCIFMin = tasaCIFMin;
+        totals.tasaCIFHora = tasaCIFHora;
+      });
+
+      // E. Costeo Holístico Secuencial por Producto
+      const productCosting = {};
+      let totalPlantAbsorbedCIF = 0;
+
+      st.products.forEach(prod => {
+        const prodMaterials = st.materials
+          .filter(m => m.productId === prod.id)
+          .map(m => {
+            const costoUnitSinIGV = m.incluyeIGV ? (Number(m.precioIngresado || 0) / 1.18) : Number(m.precioIngresado || 0);
+            const costoTotal = Number(m.consumo || 0) * costoUnitSinIGV;
+            return {
+              ...m,
+              costoUnitSinIGV,
+              costoTotal
+            };
+          });
+
+        let accumulatedUnitCost = 0;
+        let totalMD = 0;
+        let totalMOD = 0;
+        let totalCIF = 0;
+
+        const sequentialSteps = prodProcs.map((pp, idx) => {
+          const key = `${prod.id}_${pp.id}`;
+          const act = activityByProductProcess[key];
+          const rates = processActivityTotals[pp.id];
+
+          const mdProceso = prodMaterials
+            .filter(m => m.processId === pp.id)
+            .reduce((acc, m) => acc + m.costoTotal, 0);
+
+          const modProceso = act.realHHUnit * tasaMODMin;
+          const tiempoBaseUnit = pp.baseCif === 'HM' ? act.realHMUnit : act.realHHUnit;
+          const cifProceso = tiempoBaseUnit * rates.tasaCIFMin;
+
+          const costoRecibidoAnterior = accumulatedUnitCost;
+          const costoAgregadoProceso = mdProceso + modProceso + cifProceso;
+          accumulatedUnitCost += costoAgregadoProceso;
+
+          totalMD += mdProceso;
+          totalMOD += modProceso;
+          totalCIF += cifProceso;
+
+          return {
+            stepNumber: idx + 1,
+            processId: pp.id,
+            processName: pp.nombre,
+            baseCif: pp.baseCif,
+            costoRecibidoAnterior,
+            mdProceso,
+            realHHUnit: act.realHHUnit,
+            tasaMODMin,
+            modProceso,
+            tiempoBaseUnit,
+            tasaCIFMin: rates.tasaCIFMin,
+            cifProceso,
+            costoAgregadoProceso,
+            costoAcumuladoTransferido: accumulatedUnitCost
+          };
+        });
+
+        const unmappedMD = prodMaterials
+          .filter(m => !prodProcs.some(pp => pp.id === m.processId))
+          .reduce((acc, m) => acc + m.costoTotal, 0);
+        if (unmappedMD > 0) {
+          totalMD += unmappedMD;
+          accumulatedUnitCost += unmappedMD;
+        }
+
+        const costoUnitarioTotal = totalMD + totalMOD + totalCIF;
+        const cifTotalProductoVolumen = totalCIF * prod.volumen;
+        totalPlantAbsorbedCIF += cifTotalProductoVolumen;
+
+        productCosting[prod.id] = {
+          product: prod,
+          materials: prodMaterials,
+          sequentialSteps,
+          totalMD,
+          totalMOD,
+          totalCIF,
+          costoUnitarioTotal,
+          cifTotalProductoVolumen
+        };
+      });
+
+      return {
+        valid: true,
+        errors: [],
+        labor: laborResult,
+        cifRowsCalculated,
+        primaryTotals,
+        totalPlantCIF,
+        secondaryTransfers,
+        secondaryReceived,
+        secondarySent,
+        finalProcessCIF,
+        maxAuxResidual,
+        sumProductiveFinalCIF,
+        activityByProductProcess,
+        processActivityTotals,
+        productCosting,
+        totalPlantAbsorbedCIF
+      };
+    }
+
+    // Motor What-If: clona el estado base, aplica deltas y ejecuta runCostingEngine
+    function buildWhatIfState(customOverrides = STATE.whatIf) {
+      const sim = JSON.parse(JSON.stringify(STATE));
+      const wf = customOverrides;
+
+      sim.labor.sueldoBruto = Math.max(0.01, STATE.labor.sueldoBruto * (1 + Number(wf.sueldoDeltaPct || 0) / 100));
+      sim.labor.eficienciaPct = Math.min(100, Math.max(1, Number(wf.eficienciaSimulada || STATE.labor.eficienciaPct)));
+
+      sim.products.forEach(p => {
+        p.volumen = Math.max(1, Math.round(p.volumen * (1 + Number(wf.volumenDeltaPct || 0) / 100)));
+      });
+
+      sim.materials.forEach(m => {
+        m.precioIngresado = Math.max(0, m.precioIngresado * (1 + Number(wf.mdDeltaPct || 0) / 100));
+      });
+
+      sim.cifItems.forEach(c => {
+        c.monto = Math.max(0, c.monto * (1 + Number(wf.cifDeltaPct || 0) / 100));
+      });
+
+      if (wf.secondaryMethodOverride && wf.secondaryMethodOverride !== 'BASE') {
+        sim.secondaryMethod = wf.secondaryMethodOverride;
+      }
+
+      return sim;
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. GENERADOR DE TARJETA DE COSTOS OFICIAL (68 CARACTERES MONOESPACIADOS)
+    // -------------------------------------------------------------------------
+    function padRight(str, len) {
+      const s = String(str);
+      if (s.length >= len) return s.slice(0, len);
+      return s + ' '.repeat(len - s.length);
+    }
+
+    function padLeft(str, len) {
+      const s = String(str);
+      if (s.length >= len) return s.slice(0, len);
+      return ' '.repeat(len - s.length) + s;
+    }
+
+    function formatSummaryLine(label, amountStr, width = 68) {
+      const rightPart = `S/ ${amountStr}`;
+      const maxLabelLen = width - rightPart.length - 1;
+      const cleanLabel = label.length > maxLabelLen ? label.slice(0, maxLabelLen - 1) + '.' : label;
+      const spaces = Math.max(1, width - cleanLabel.length - rightPart.length);
+      return `${cleanLabel}${' '.repeat(spaces)}${rightPart}`;
+    }
+
+    function generateOfficialTarjetaText(res, productId) {
+      const pc = res.productCosting[productId];
+      if (!pc) return 'Seleccione un producto válido.';
+
+      const SEP_DOUBLE = '====================================================================';
+      const SEP_SINGLE = '--------------------------------------------------------------------';
+      const SEP_TABLE  = '---------------------+------------------+---------+-----------------';
+
+      const lines = [];
+      lines.push(SEP_DOUBLE);
+      lines.push('                        TARJETA DE COSTOS');
+      lines.push(SEP_DOUBLE);
+      lines.push(`Nombre del producto: ${pc.product.nombre}`);
+      lines.push(`Unidad de costos:    ${pc.product.unidadCostos}`);
+      lines.push(SEP_SINGLE);
+      lines.push('MATERIALES DIRECTOS');
+      lines.push(SEP_SINGLE);
+      lines.push('Materiales directos  | Unidad de medida | Consumo | Costo (sin IGV)');
+      lines.push(SEP_TABLE);
+
+      if (pc.materials.length === 0) {
+        lines.push('Sin materiales       | -                |    0.00 | S/         0.00');
+      } else {
+        pc.materials.forEach(m => {
+          const colMat = padRight(m.nombre, 20);
+          const colUni = padRight(m.unidad, 16);
+          const colCan = padLeft(fmtPlain2(m.consumo), 7);
+          const colCos = `S/ ${padLeft(fmtPlain2(m.costoTotal), 12)}`;
+          lines.push(`${colMat} | ${colUni} | ${colCan} | ${colCos}`);
+        });
+      }
+
+      lines.push(SEP_SINGLE);
+      lines.push(formatSummaryLine('TOTAL MATERIALES DIRECTOS:', fmtPlain2(pc.totalMD)));
+      lines.push(SEP_SINGLE);
+      lines.push('MANO DE OBRA POR CADA PROCESO (Incluye cargas sociales)');
+      lines.push(SEP_SINGLE);
+
+      pc.sequentialSteps.forEach(step => {
+        const label = `${step.processName} (${fmtPlain2(step.realHHUnit)} min x S/ ${fmtRate(step.tasaMODMin)}):`;
+        lines.push(formatSummaryLine(label, fmtPlain2(step.modProceso)));
+      });
+
+      lines.push(SEP_SINGLE);
+      lines.push(formatSummaryLine('TOTAL MANO DE OBRA DIRECTA:', fmtPlain2(pc.totalMOD)));
+      lines.push(SEP_SINGLE);
+      lines.push('COSTOS INDIRECTOS DE FABRICACIÓN (CIF)');
+      lines.push(SEP_SINGLE);
+
+      pc.sequentialSteps.forEach(step => {
+        const label = `CIF ${step.processName} (${fmtPlain2(step.tiempoBaseUnit)} ${step.baseCif === 'HM' ? 'm.HM' : 'm.HH'} x S/ ${fmtRate(step.tasaCIFMin)}):`;
+        lines.push(formatSummaryLine(label, fmtPlain2(step.cifProceso)));
+      });
+
+      lines.push(SEP_SINGLE);
+      lines.push(formatSummaryLine('TOTAL COSTOS INDIRECTOS DE FABRICACIÓN (CIF):', fmtPlain2(pc.totalCIF)));
+      lines.push(SEP_DOUBLE);
+      lines.push(formatSummaryLine('TOTAL COSTOS DE FABRICACIÓN (MD + MOD + CIF):', fmtPlain2(pc.costoUnitarioTotal)));
+      lines.push(SEP_DOUBLE);
+
+      return lines.join('\n');
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. RENDERIZADO DE INTERFAZ Y SINCRONIZACIÓN DE LOS 6 MÓDULOS
+    // -------------------------------------------------------------------------
+    function recalculateAndRender() {
+      if (!STATE.products.some(p => p.id === STATE.selectedProductId) && STATE.products.length > 0) {
+        STATE.selectedProductId = STATE.products[0].id;
+      }
+
+      const res = runCostingEngine(STATE);
+      LAST_RESULTS = res;
+
+      renderValidationBanner(res);
+      renderModule1(res);
+
+      if (res.valid) {
+        renderTopKPIs(res);
+        renderModule2(res);
+        renderModule3(res);
+        renderModule4(res);
+        renderModule5(res);
+        renderModule6(res);
+      } else {
+        document.getElementById('kpi-estado-sistema').innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span>
+          Bloqueado (${res.errors.length} error${res.errors.length > 1 ? 'es' : ''})
+        `;
+        document.getElementById('kpi-estado-sistema').className = 'text-sm font-bold text-red-600 mt-0.5 flex items-center gap-1.5';
+        renderModule2EditableOnly();
+      }
+    }
+
+    function renderValidationBanner(res) {
+      const banner = document.getElementById('validation-banner');
+      const list = document.getElementById('validation-error-list');
+      if (res.valid) {
+        banner.classList.add('hidden');
+        list.innerHTML = '';
+      } else {
+        banner.classList.remove('hidden');
+        list.innerHTML = res.errors.map(err => `<li>${escapeHTML(err)}</li>`).join('');
+      }
+    }
+
+    function renderTopKPIs(res) {
+      document.getElementById('kpi-mod-mensual').textContent = fmtPEN(res.labor.costoMensualPorOperario);
+      document.getElementById('kpi-mod-tasa').textContent = `Tasa: S/ ${fmtRate(res.labor.tasaMODMin)}/min (${fmtRate(res.labor.tasaMODHora)}/HH)`;
+      document.getElementById('kpi-cif-total').textContent = fmtPEN(res.totalPlantCIF);
+
+      const methodNames = {
+        direct: 'Directo',
+        stepdown: 'Escalonado',
+        algebraic: 'Algebraico (Recíproco)'
+      };
+      document.getElementById('kpi-metodo-sec').textContent = `Método: ${methodNames[STATE.secondaryMethod]}`;
+
+      const saldoOk = res.maxAuxResidual < 0.005;
+      const kpiSaldo = document.getElementById('kpi-saldo-cero');
+      kpiSaldo.textContent = saldoOk ? 'S/ 0.00 (OK)' : fmtPEN(res.maxAuxResidual);
+      kpiSaldo.className = `text-base sm:text-lg font-bold mt-0.5 ${saldoOk ? 'text-emerald-600' : 'text-red-600'}`;
+      document.getElementById('kpi-cif-absorbido').textContent = `Absorbido: ${fmtPEN(res.totalPlantAbsorbedCIF)}`;
+
+      const activePC = res.productCosting[STATE.selectedProductId];
+      if (activePC) {
+        document.getElementById('kpi-costo-unitario').textContent = fmtPEN(activePC.costoUnitarioTotal);
+        document.getElementById('kpi-prod-nombre').textContent = `${activePC.product.nombre} (${activePC.product.unidadCostos})`;
+      }
+
+      const kpiEstado = document.getElementById('kpi-estado-sistema');
+      kpiEstado.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Validado (100%)`;
+      kpiEstado.className = 'text-sm font-bold text-emerald-700 mt-0.5 flex items-center gap-1.5';
+    }
+
+    // --- RENDER MÓDULO 1 ---
+    function renderModule1(res) {
+      document.getElementById('plant-name-input').value = STATE.meta.empresa;
+
+      const prodList = document.getElementById('products-config-list');
+      prodList.innerHTML = STATE.products.map(p => `
+        <div class="bg-white p-2.5 rounded-lg border border-slate-200 space-y-2 text-xs shadow-xs">
+          <div class="flex items-center gap-1.5">
+            <input type="text" value="${escapeHTML(p.nombre)}" onchange="updateProduct('${p.id}', 'nombre', this.value)"
+              class="flex-1 px-2 py-1 border border-slate-300 rounded font-semibold text-slate-800" placeholder="Nombre producto" />
+            <button onclick="deleteProduct('${p.id}')" title="Eliminar producto"
+              class="px-2 py-1 text-red-600 hover:bg-red-50 rounded font-bold cursor-pointer">&times;</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <span class="text-[10px] text-slate-500 block">Unidad de Costos</span>
+              <input type="text" value="${escapeHTML(p.unidadCostos)}" onchange="updateProduct('${p.id}', 'unidadCostos', this.value)"
+                class="w-full px-2 py-1 border border-slate-300 rounded" placeholder="Ej. 1 Par" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 block">Volumen Proy.</span>
+              <input type="number" min="1" step="1" value="${p.volumen}" onchange="updateProduct('${p.id}', 'volumen', this.value)"
+                class="w-full px-2 py-1 border border-slate-300 rounded text-right font-semibold" />
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      const prodProcs = getProductiveProcesses();
+      document.getElementById('productive-processes-list').innerHTML = prodProcs.map((pp, idx) => `
+        <div class="bg-white p-2 rounded-lg border border-slate-200 flex items-center gap-1.5 text-xs">
+          <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px]">P${idx + 1}</span>
+          <input type="text" value="${escapeHTML(pp.nombre)}" onchange="updateProcess('${pp.id}', 'nombre', this.value)"
+            class="flex-1 px-2 py-1 border border-slate-300 rounded font-medium" />
+          <button onclick="moveProcess('${pp.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-1 text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer" title="Subir">&uarr;</button>
+          <button onclick="moveProcess('${pp.id}', 1)" ${idx === prodProcs.length - 1 ? 'disabled' : ''} class="px-1.5 py-1 text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer" title="Bajar">&darr;</button>
+          <button onclick="deleteProcess('${pp.id}')" class="px-1.5 py-1 text-red-600 hover:bg-red-50 rounded font-bold cursor-pointer">&times;</button>
+        </div>
+      `).join('');
+
+      const auxProcs = getAuxiliaryProcesses();
+      document.getElementById('auxiliary-processes-list').innerHTML = auxProcs.length === 0
+        ? `<div class="text-xs text-slate-400 italic p-2">Sin procesos auxiliares definidos.</div>`
+        : auxProcs.map((ap, idx) => `
+        <div class="bg-white p-2 rounded-lg border border-slate-200 flex items-center gap-1.5 text-xs">
+          <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-bold text-[10px]">A${idx + 1}</span>
+          <input type="text" value="${escapeHTML(ap.nombre)}" onchange="updateProcess('${ap.id}', 'nombre', this.value)"
+            class="flex-1 px-2 py-1 border border-slate-300 rounded font-medium" />
+          <button onclick="deleteProcess('${ap.id}')" class="px-1.5 py-1 text-red-600 hover:bg-red-50 rounded font-bold cursor-pointer">&times;</button>
+        </div>
+      `).join('');
+
+      const mdFilter = document.getElementById('md-filter-product');
+      const currentFilter = STATE.mdFilterProductId;
+      mdFilter.innerHTML = `<option value="ALL">Todos los Productos (${STATE.products.length})</option>` +
+        STATE.products.map(p => `<option value="${p.id}" ${p.id === currentFilter ? 'selected' : ''}>${escapeHTML(p.nombre)}</option>`).join('');
+
+      const filteredMaterials = currentFilter === 'ALL'
+        ? STATE.materials
+        : STATE.materials.filter(m => m.productId === currentFilter);
+
+      let sumFilteredMD = 0;
+      document.getElementById('md-table-body').innerHTML = filteredMaterials.map(m => {
+        const precio = Number(m.precioIngresado || 0);
+        const sinIGV = m.incluyeIGV ? precio / 1.18 : precio;
+        const total = Number(m.consumo || 0) * sinIGV;
+        sumFilteredMD += total;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2">
+              <select onchange="updateMaterial('${m.id}', 'productId', this.value)" class="px-2 py-1 border border-slate-300 rounded bg-white">
+                ${STATE.products.map(p => `<option value="${p.id}" ${p.id === m.productId ? 'selected' : ''}>${escapeHTML(p.nombre)}</option>`).join('')}
+              </select>
+            </td>
+            <td class="px-3 py-2">
+              <select onchange="updateMaterial('${m.id}', 'processId', this.value)" class="px-2 py-1 border border-slate-300 rounded bg-white">
+                ${prodProcs.map(pp => `<option value="${pp.id}" ${pp.id === m.processId ? 'selected' : ''}>${escapeHTML(pp.nombre)}</option>`).join('')}
+              </select>
+            </td>
+            <td class="px-3 py-2">
+              <input type="text" value="${escapeHTML(m.nombre)}" onchange="updateMaterial('${m.id}', 'nombre', this.value)"
+                class="w-44 px-2 py-1 border border-slate-300 rounded" />
+            </td>
+            <td class="px-3 py-2">
+              <input type="text" value="${escapeHTML(m.unidad)}" onchange="updateMaterial('${m.id}', 'unidad', this.value)"
+                class="w-20 px-2 py-1 border border-slate-300 rounded" />
+            </td>
+            <td class="px-3 py-2 text-right">
+              <input type="number" step="0.01" min="0" value="${m.consumo}" onchange="updateMaterial('${m.id}', 'consumo', this.value)"
+                class="w-20 px-2 py-1 border border-slate-300 rounded text-right" />
+            </td>
+            <td class="px-3 py-2 text-right">
+              <input type="number" step="0.01" min="0" value="${m.precioIngresado}" onchange="updateMaterial('${m.id}', 'precioIngresado', this.value)"
+                class="w-24 px-2 py-1 border border-slate-300 rounded text-right font-medium" />
+            </td>
+            <td class="px-3 py-2 text-center">
+              <input type="checkbox" ${m.incluyeIGV ? 'checked' : ''} onchange="updateMaterial('${m.id}', 'incluyeIGV', this.checked)"
+                class="w-4 h-4 text-blue-600 rounded cursor-pointer" />
+            </td>
+            <td class="px-3 py-2 text-right font-mono-code text-slate-700">${fmtPEN(sinIGV)}</td>
+            <td class="px-3 py-2 text-right font-mono-code font-bold text-slate-900">${fmtPEN(total)}</td>
+            <td class="px-3 py-2 text-center">
+              <button onclick="deleteMaterial('${m.id}')" class="px-2 py-1 text-red-600 hover:bg-red-50 rounded font-bold cursor-pointer">&times;</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('md-table-foot').innerHTML = `
+        <tr>
+          <td colspan="8" class="px-3 py-2.5 text-right uppercase text-slate-600">Subtotal Materiales Directos (Vista Actual, sin IGV):</td>
+          <td class="px-3 py-2.5 text-right font-mono-code text-blue-700">${fmtPEN(sumFilteredMD)}</td>
+          <td></td>
+        </tr>
+      `;
+
+      const L = STATE.labor;
+      document.getElementById('labor-sueldo').value = L.sueldoBruto;
+      document.getElementById('labor-cargas').value = L.coefCargas;
+      document.getElementById('labor-operarios').value = L.numOperarios;
+      document.getElementById('labor-horas-sem').value = L.horasSemanales;
+      document.getElementById('labor-eficiencia').value = L.eficienciaPct;
+      document.getElementById('labor-ausentismo').value = L.ausentismoPct;
+
+      const costoMensual = L.sueldoBruto * (1 + L.coefCargas);
+      const horasMes = L.horasSemanales * (30 / 7);
+      const minMes = horasMes * 60;
+      const capNeta = minMes * (1 - L.ausentismoPct / 100);
+      const tasaMin = minMes > 0 ? costoMensual / minMes : 0;
+      const tasaHora = tasaMin * 60;
+
+      document.getElementById('mod-res-mensual').textContent = fmtPEN(costoMensual);
+      document.getElementById('mod-res-horas-mes').textContent = `${fmtNum(horasMes, 4)} h/mes`;
+      document.getElementById('mod-res-min-mes').textContent = `${fmtNum(minMes, 2)} min/mes`;
+      document.getElementById('mod-res-cap-neta').textContent = `${fmtNum(capNeta, 2)} min/operario`;
+      document.getElementById('mod-res-tasa-min').textContent = `S/ ${fmtRate(tasaMin)}/min`;
+      document.getElementById('mod-res-tasa-hora').textContent = `S/ ${fmtRate(tasaHora)}/HH`;
+
+      const eff = Math.max(0.01, L.eficienciaPct / 100);
+      const modRows = [];
+      STATE.products.forEach(prod => {
+        prodProcs.forEach(pp => {
+          const key = `${prod.id}_${pp.id}`;
+          const st = STATE.standardTimes[key] || { stdHH: 0, stdHM: 0 };
+          const realHH = Number(st.stdHH || 0) / eff;
+          const modCost = realHH * tasaMin;
+          modRows.push(`
+            <tr class="hover:bg-slate-50">
+              <td class="px-3 py-2 font-semibold text-slate-800">${escapeHTML(prod.nombre)}</td>
+              <td class="px-3 py-2 text-slate-700">${escapeHTML(pp.nombre)}</td>
+              <td class="px-3 py-2 text-right">
+                <input type="number" step="0.1" min="0" value="${st.stdHH}"
+                  onchange="updateStandardTime('${prod.id}', '${pp.id}', 'stdHH', this.value)"
+                  class="w-24 px-2 py-1 border border-slate-300 rounded text-right font-semibold" />
+              </td>
+              <td class="px-3 py-2 text-right font-mono-code text-slate-700">${fmtNum(realHH, 2)} min</td>
+              <td class="px-3 py-2 text-right font-mono-code text-slate-600">S/ ${fmtRate(tasaMin)}</td>
+              <td class="px-3 py-2 text-right font-mono-code font-bold text-blue-700">${fmtPEN(modCost)}</td>
+            </tr>
+          `);
+        });
+      });
+      document.getElementById('mod-assignment-body').innerHTML = modRows.join('');
+
+      const allProcs = STATE.processes;
+      document.getElementById('cif-primary-head').innerHTML = `
+        <tr>
+          <th class="px-3 py-2.5 text-left">Partida CIF de Planta</th>
+          <th class="px-3 py-2.5 text-left">Base Reparto</th>
+          <th class="px-3 py-2.5 text-right">Monto (sin IGV)</th>
+          ${allProcs.map(p => `
+            <th class="px-2 py-2.5 text-center ${p.tipo === 'auxiliary' ? 'bg-slate-200 text-slate-800' : 'bg-blue-50 text-blue-900'}">
+              ${escapeHTML(p.nombre)}<br><span class="text-[9px] font-normal">(${p.tipo === 'auxiliary' ? 'Aux %' : 'Prod %'})</span>
+            </th>
+          `).join('')}
+          <th class="px-2 py-2.5 text-center">Suma %</th>
+          <th class="px-2 py-2.5 text-center">Acción</th>
+        </tr>
+      `;
+
+      const colTotals = {};
+      allProcs.forEach(p => { colTotals[p.id] = 0; });
+      let grandTotalCIF = 0;
+
+      document.getElementById('cif-primary-body').innerHTML = STATE.cifItems.map(item => {
+        const monto = Number(item.monto || 0);
+        grandTotalCIF += monto;
+        let rowPctSum = 0;
+        allProcs.forEach(p => {
+          const pct = Number(item.dist[p.id] || 0);
+          rowPctSum += pct;
+          colTotals[p.id] += monto * (pct / 100);
+        });
+        const isRowValid = Math.abs(rowPctSum - 100) <= 0.001;
+
+        return `
+          <tr class="hover:bg-slate-50 ${!isRowValid ? 'bg-red-50/70' : ''}">
+            <td class="px-3 py-2">
+              <input type="text" value="${escapeHTML(item.concepto)}" onchange="updateCifItem('${item.id}', 'concepto', this.value)"
+                class="w-48 px-2 py-1 border border-slate-300 rounded font-medium" />
+            </td>
+            <td class="px-3 py-2">
+              <input type="text" value="${escapeHTML(item.baseLabel)}" onchange="updateCifItem('${item.id}', 'baseLabel', this.value)"
+                class="w-28 px-2 py-1 border border-slate-300 rounded text-slate-600" />
+            </td>
+            <td class="px-3 py-2 text-right">
+              <input type="number" step="0.01" min="0" value="${item.monto}" onchange="updateCifItem('${item.id}', 'monto', this.value)"
+                class="w-28 px-2 py-1 border border-slate-300 rounded text-right font-bold" />
+            </td>
+            ${allProcs.map(p => `
+              <td class="px-2 py-2 text-center">
+                <input type="number" step="0.01" min="0" max="100" value="${item.dist[p.id] ?? 0}"
+                  onchange="updateCifDist('${item.id}', '${p.id}', this.value)"
+                  class="w-16 px-1.5 py-1 border ${!isRowValid ? 'border-red-400' : 'border-slate-300'} rounded text-right" />
+              </td>
+            `).join('')}
+            <td class="px-2 py-2 text-center font-mono-code font-bold ${isRowValid ? 'text-emerald-700' : 'text-red-600'}">
+              ${rowPctSum.toFixed(2)}%
+              ${!isRowValid ? `<button onclick="autoBalanceCifRow('${item.id}')" class="block mx-auto mt-0.5 text-[10px] underline text-blue-700 cursor-pointer">Ajustar 100%</button>` : ''}
+            </td>
+            <td class="px-2 py-2 text-center">
+              <button onclick="deleteCifItem('${item.id}')" class="px-2 py-1 text-red-600 hover:bg-red-50 rounded font-bold cursor-pointer">&times;</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('cif-primary-foot').innerHTML = `
+        <tr>
+          <td colspan="2" class="px-3 py-3 text-right uppercase">Total CIF Distribución Primaria (Fase 1):</td>
+          <td class="px-3 py-3 text-right font-mono-code text-emerald-300">${fmtPEN(grandTotalCIF)}</td>
+          ${allProcs.map(p => `
+            <td class="px-2 py-3 text-right font-mono-code text-xs">${fmtPEN(colTotals[p.id])}</td>
+          `).join('')}
+          <td class="px-2 py-3 text-center text-emerald-300">100.00%</td>
+          <td></td>
+        </tr>
+      `;
+    }
+
+    // --- RENDER MÓDULO 2 ---
+    function renderModule2EditableOnly() {
+      const auxProcs = getAuxiliaryProcesses();
+      const prodProcs = getProductiveProcesses();
+      const method = STATE.secondaryMethod;
+      document.getElementById('secondary-method-select').value = method;
+
+      const descs = {
+        direct: '<strong>Método Directo:</strong> Transfiere el 100% de los CIF de cada proceso auxiliar directamente a los procesos productivos, ignorando servicios recíprocos entre departamentos auxiliares.',
+        stepdown: '<strong>Método Escalonado (Step-Down):</strong> Liquida los procesos auxiliares en orden secuencial (de arriba hacia abajo). Un departamento auxiliar ya liquidado no recibe cargos posteriores.',
+        algebraic: '<strong>Método Algebraico (Recíproco):</strong> Resuelve un sistema de ecuaciones lineales simultáneas <code>(I - R)·X = P</code> mediante eliminación gaussiana para reconocer al 100% los servicios mutuos entre procesos auxiliares.'
+      };
+      document.getElementById('secondary-method-desc').innerHTML = descs[method];
+
+      if (auxProcs.length === 0) {
+        document.getElementById('secondary-drivers-head').innerHTML = '';
+        document.getElementById('secondary-drivers-body').innerHTML = `<tr><td class="p-4 text-center text-slate-500">No hay procesos auxiliares configurados. Todos los CIF ya están en procesos productivos.</td></tr>`;
+        return;
+      }
+
+      const targetCols = method === 'direct' ? prodProcs : STATE.processes;
+      document.getElementById('secondary-drivers-head').innerHTML = `
+        <tr>
+          <th class="px-3 py-2.5 text-left">Proceso Auxiliar Origen</th>
+          ${targetCols.map(t => `<th class="px-2 py-2.5 text-center">${escapeHTML(t.nombre)} (%)</th>`).join('')}
+          <th class="px-2 py-2.5 text-center">Suma %</th>
+        </tr>
+      `;
+
+      document.getElementById('secondary-drivers-body').innerHTML = auxProcs.map((aux, auxIdx) => {
+        const row = method === 'direct'
+          ? (STATE.secondaryDirectDrivers[aux.id] || {})
+          : (STATE.secondaryFullDrivers[aux.id] || {});
+
+        let sum = 0;
+        const cells = targetCols.map(t => {
+          const isSelf = t.id === aux.id;
+          const isClosedStepDown = method === 'stepdown' && t.tipo === 'auxiliary' && auxProcs.findIndex(a => a.id === t.id) <= auxIdx;
+          const disabled = isSelf || isClosedStepDown;
+          const val = disabled ? 0 : Number(row[t.id] || 0);
+          sum += val;
+
+          return `
+            <td class="px-2 py-2 text-center">
+              <input type="number" step="0.01" min="0" max="100" value="${val}" ${disabled ? 'disabled' : ''}
+                onchange="updateSecondaryDriver('${aux.id}', '${t.id}', this.value)"
+                class="w-20 px-2 py-1 border border-slate-300 rounded text-right ${disabled ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white'}" />
+            </td>
+          `;
+        }).join('');
+
+        const isValid = method === 'stepdown' ? sum > 0 : Math.abs(sum - 100) <= 0.001;
+        return `
+          <tr>
+            <td class="px-3 py-2 font-bold text-slate-800">${escapeHTML(aux.nombre)}</td>
+            ${cells}
+            <td class="px-2 py-2 text-center font-mono-code font-bold ${isValid ? 'text-emerald-700' : 'text-red-600'}">
+              ${sum.toFixed(2)}%
+              ${!isValid ? `<button onclick="autoBalanceSecondaryRow('${aux.id}')" class="block mx-auto text-[10px] underline text-blue-700 cursor-pointer">Ajustar 100%</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderModule2(res) {
+      renderModule2EditableOnly();
+
+      const allProcs = STATE.processes;
+      const auxProcs = getAuxiliaryProcesses();
+
+      document.getElementById('secondary-results-head').innerHTML = `
+        <tr>
+          <th class="px-3 py-2.5 text-left">Concepto / Movimiento Fase 2</th>
+          ${allProcs.map(p => `<th class="px-3 py-2.5 text-right">${escapeHTML(p.nombre)}</th>`).join('')}
+          <th class="px-3 py-2.5 text-right">Total Planta</th>
+        </tr>
+      `;
+
+      const rows = [];
+      rows.push(`
+        <tr class="bg-slate-50 font-semibold">
+          <td class="px-3 py-2 text-slate-800">CIF Acumulado Distribución Primaria (Fase 1)</td>
+          ${allProcs.map(p => `<td class="px-3 py-2 text-right font-mono-code">${fmtPEN(res.primaryTotals[p.id])}</td>`).join('')}
+          <td class="px-3 py-2 text-right font-mono-code font-bold">${fmtPEN(res.totalPlantCIF)}</td>
+        </tr>
+      `);
+
+      auxProcs.forEach(aux => {
+        rows.push(`
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 text-slate-700">Liquidación: <strong>${escapeHTML(aux.nombre)}</strong></td>
+            ${allProcs.map(target => {
+              if (target.id === aux.id) {
+                return `<td class="px-3 py-2 text-right font-mono-code text-red-600">(${fmtPEN(res.secondarySent[aux.id])})</td>`;
+              }
+              const rec = res.secondaryTransfers[aux.id][target.id] || 0;
+              return `<td class="px-3 py-2 text-right font-mono-code text-emerald-700">${rec > 0 ? '+' + fmtPEN(rec) : 'S/ 0.00'}</td>`;
+            }).join('')}
+            <td class="px-3 py-2 text-right font-mono-code text-slate-400">S/ 0.00</td>
+          </tr>
+        `);
+      });
+
+      document.getElementById('secondary-results-body').innerHTML = rows.join('');
+
+      document.getElementById('secondary-results-foot').innerHTML = `
+        <tr class="bg-blue-50 border-t-2 border-blue-300">
+          <td class="px-3 py-3 font-extrabold text-blue-950 uppercase">CIF Total Tras Distribución Secundaria (Fase 2)</td>
+          ${allProcs.map(p => `
+            <td class="px-3 py-3 text-right font-mono-code font-extrabold ${p.tipo === 'auxiliary' ? 'text-emerald-700' : 'text-blue-900'}">
+              ${fmtPEN(res.finalProcessCIF[p.id])}
+            </td>
+          `).join('')}
+          <td class="px-3 py-3 text-right font-mono-code font-extrabold text-blue-950">${fmtPEN(res.sumProductiveFinalCIF)}</td>
+        </tr>
+      `;
+
+      const auditGrid = document.getElementById('audit-zero-grid');
+      if (auxProcs.length === 0) {
+        auditGrid.innerHTML = `<div class="col-span-3 text-xs text-slate-600">No existen procesos auxiliares. El 100% del CIF (${fmtPEN(res.totalPlantCIF)}) reside directamente en procesos productivos.</div>`;
+      } else {
+        auditGrid.innerHTML = auxProcs.map(aux => {
+          const saldo = res.finalProcessCIF[aux.id];
+          const isZero = Math.abs(saldo) < 0.005;
+          return `
+            <div class="p-3.5 rounded-lg border ${isZero ? 'bg-emerald-50/60 border-emerald-200' : 'bg-red-50 border-red-300'} text-xs space-y-1">
+              <div class="flex items-center justify-between font-bold">
+                <span class="text-slate-900">${escapeHTML(aux.nombre)}</span>
+                <span class="px-2 py-0.5 rounded text-[10px] ${isZero ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}">
+                  ${isZero ? 'SALDO CERO OK' : 'DESCUADRE'}
+                </span>
+              </div>
+              <div class="flex justify-between text-slate-600"><span>CIF Primario:</span><span>${fmtPEN(res.primaryTotals[aux.id])}</span></div>
+              <div class="flex justify-between text-slate-600"><span>(+) Recibido Fase 2:</span><span>${fmtPEN(res.secondaryReceived[aux.id])}</span></div>
+              <div class="flex justify-between text-slate-600"><span>(-) Transferido Fase 2:</span><span>${fmtPEN(res.secondarySent[aux.id])}</span></div>
+              <div class="flex justify-between font-bold pt-1 border-t border-slate-200 text-slate-900">
+                <span>Saldo Final:</span><span class="font-mono-code">${fmtPEN(Math.abs(saldo) < 0.005 ? 0 : saldo)}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // --- RENDER MÓDULO 3 ---
+    function renderModule3(res) {
+      const prodProcs = getProductiveProcesses();
+
+      const timeRows = [];
+      STATE.products.forEach(prod => {
+        prodProcs.forEach(pp => {
+          const key = `${prod.id}_${pp.id}`;
+          const act = res.activityByProductProcess[key];
+          timeRows.push(`
+            <tr class="hover:bg-slate-50">
+              <td class="px-3 py-2 font-semibold text-slate-800">${escapeHTML(prod.nombre)}</td>
+              <td class="px-3 py-2 text-right font-mono-code">${fmtNum(prod.volumen, 0)}</td>
+              <td class="px-3 py-2 text-slate-700">${escapeHTML(pp.nombre)}</td>
+              <td class="px-3 py-2 text-right">
+                <input type="number" step="0.1" min="0" value="${act.stdHH}"
+                  onchange="updateStandardTime('${prod.id}', '${pp.id}', 'stdHH', this.value)"
+                  class="w-20 px-2 py-1 border border-slate-300 rounded text-right" />
+              </td>
+              <td class="px-3 py-2 text-right">
+                <input type="number" step="0.1" min="0" value="${act.stdHM}"
+                  onchange="updateStandardTime('${prod.id}', '${pp.id}', 'stdHM', this.value)"
+                  class="w-20 px-2 py-1 border border-slate-300 rounded text-right" />
+              </td>
+              <td class="px-3 py-2 text-right font-mono-code text-slate-700">${fmtNum(act.realHHUnit, 2)}</td>
+              <td class="px-3 py-2 text-right font-mono-code text-slate-700">${fmtNum(act.realHMUnit, 2)}</td>
+              <td class="px-3 py-2 text-right font-mono-code font-semibold text-blue-700">${fmtNum(act.totalMinHH, 2)} min</td>
+              <td class="px-3 py-2 text-right font-mono-code font-semibold text-indigo-700">${fmtNum(act.totalMinHM, 2)} min</td>
+            </tr>
+          `);
+        });
+      });
+      document.getElementById('real-times-body').innerHTML = timeRows.join('');
+
+      document.getElementById('cif-rates-body').innerHTML = prodProcs.map(pp => {
+        const totals = res.processActivityTotals[pp.id];
+        const cifTotal = res.finalProcessCIF[pp.id];
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 font-bold text-slate-900">${escapeHTML(pp.nombre)}</td>
+            <td class="px-3 py-2.5 text-center">
+              <select onchange="updateProcess('${pp.id}', 'baseCif', this.value)"
+                class="px-2.5 py-1 border border-slate-300 rounded-lg font-bold bg-white text-blue-700">
+                <option value="HH" ${pp.baseCif === 'HH' ? 'selected' : ''}>Horas-Hombre (HH)</option>
+                <option value="HM" ${pp.baseCif === 'HM' ? 'selected' : ''}>Horas-Máquina (HM)</option>
+              </select>
+            </td>
+            <td class="px-3 py-2.5 text-right font-mono-code font-semibold">${fmtPEN(cifTotal)}</td>
+            <td class="px-3 py-2.5 text-right font-mono-code">${fmtNum(totals.baseTotalMin, 2)} min</td>
+            <td class="px-3 py-2.5 text-right font-mono-code">${fmtNum(totals.baseTotalHoras, 4)} ${pp.baseCif}</td>
+            <td class="px-3 py-2.5 text-right font-mono-code font-bold text-blue-800 bg-blue-50/70">S/ ${fmtRate(totals.tasaCIFMin)}/min</td>
+            <td class="px-3 py-2.5 text-right font-mono-code font-bold text-indigo-800 bg-indigo-50/70">S/ ${fmtRate(totals.tasaCIFHora)}/${pp.baseCif}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // --- RENDER MÓDULO 4 ---
+    function renderModule4(res) {
+      const prodSelect = document.getElementById('seq-product-select');
+      prodSelect.innerHTML = STATE.products.map(p =>
+        `<option value="${p.id}" ${p.id === STATE.selectedProductId ? 'selected' : ''}>${escapeHTML(p.nombre)} (${escapeHTML(p.unidadCostos)})</option>`
+      ).join('');
+
+      const pc = res.productCosting[STATE.selectedProductId];
+      if (!pc) return;
+
+      const cardsHTML = pc.sequentialSteps.map(step => `
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 flex flex-col justify-between relative">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-blue-600 text-white">Paso ${step.stepNumber}</span>
+              <span class="text-[11px] font-mono-code text-slate-500">Base: ${step.baseCif}</span>
+            </div>
+            <h4 class="font-bold text-sm text-slate-900 mb-2">${escapeHTML(step.processName)}</h4>
+            <div class="space-y-1 text-xs">
+              <div class="flex justify-between text-slate-500">
+                <span>Recibido Ant.:</span>
+                <span class="font-mono-code">${fmtPEN(step.costoRecibidoAnterior)}</span>
+              </div>
+              <div class="flex justify-between text-slate-700">
+                <span>(+) MD Proceso:</span>
+                <span class="font-mono-code">${fmtPEN(step.mdProceso)}</span>
+              </div>
+              <div class="flex justify-between text-slate-700">
+                <span>(+) MOD Proceso:</span>
+                <span class="font-mono-code">${fmtPEN(step.modProceso)}</span>
+              </div>
+              <div class="flex justify-between text-slate-700">
+                <span>(+) CIF Absorbido:</span>
+                <span class="font-mono-code">${fmtPEN(step.cifProceso)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3 pt-2 border-t border-slate-300 flex justify-between items-center text-xs font-bold text-indigo-800">
+            <span>Acumulado:</span>
+            <span class="font-mono-code text-sm">${fmtPEN(step.costoAcumuladoTransferido)}</span>
+          </div>
+        </div>
+      `).join('');
+
+      const warehouseCard = `
+        <div class="bg-emerald-900 text-white rounded-xl p-4 border border-emerald-700 flex flex-col justify-between shadow-md">
+          <div>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-500 text-slate-950">Destino Final</span>
+            <h4 class="font-bold text-sm mt-2">Almacén de Productos Terminados (PT)</h4>
+            <p class="text-[11px] text-emerald-200 mt-1">Ingreso valorizado por ${escapeHTML(pc.product.unidadCostos)}:</p>
+            <div class="mt-3 space-y-1 text-xs text-emerald-100">
+              <div class="flex justify-between"><span>Total MD:</span><span class="font-mono-code">${fmtPEN(pc.totalMD)}</span></div>
+              <div class="flex justify-between"><span>Total MOD:</span><span class="font-mono-code">${fmtPEN(pc.totalMOD)}</span></div>
+              <div class="flex justify-between"><span>Total CIF:</span><span class="font-mono-code">${fmtPEN(pc.totalCIF)}</span></div>
+            </div>
+          </div>
+          <div class="mt-3 pt-2 border-t border-emerald-700 flex justify-between items-center">
+            <span class="text-xs font-bold uppercase">Costo Unitario:</span>
+            <span class="font-mono-code text-base font-extrabold text-emerald-300">${fmtPEN(pc.costoUnitarioTotal)}</span>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('sequential-pipeline-cards').innerHTML = cardsHTML + warehouseCard;
+
+      document.getElementById('sequential-table-body').innerHTML = pc.sequentialSteps.map(step => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-bold text-slate-800">${step.stepNumber}. ${escapeHTML(step.processName)}</td>
+          <td class="px-3 py-2 text-right font-mono-code text-slate-600">${fmtPEN(step.costoRecibidoAnterior)}</td>
+          <td class="px-3 py-2 text-right font-mono-code">${fmtPEN(step.mdProceso)}</td>
+          <td class="px-3 py-2 text-right font-mono-code">${fmtPEN(step.modProceso)}</td>
+          <td class="px-3 py-2 text-right font-mono-code">${fmtNum(step.tiempoBaseUnit, 2)} (${step.baseCif})</td>
+          <td class="px-3 py-2 text-right font-mono-code">S/ ${fmtRate(step.tasaCIFMin)}</td>
+          <td class="px-3 py-2 text-right font-mono-code font-semibold text-blue-700">${fmtPEN(step.cifProceso)}</td>
+          <td class="px-3 py-2 text-right font-mono-code font-bold bg-slate-100 text-slate-900">${fmtPEN(step.costoAcumuladoTransferido)}</td>
+        </tr>
+      `).join('');
+
+      const op = STATE.opConfig;
+      document.getElementById('op-code-input').value = op.codigo;
+      document.getElementById('op-qty-input').value = op.cantidad;
+      document.getElementById('op-margin-input').value = op.margenPct;
+
+      const qty = Math.max(1, Number(op.cantidad || 1));
+      const margin = Math.min(0.95, Math.max(0, Number(op.margenPct || 0) / 100));
+
+      const opTotalMD = pc.totalMD * qty;
+      const opTotalMOD = pc.totalMOD * qty;
+      const opTotalCIF = pc.totalCIF * qty;
+      const opCostoTotal = pc.costoUnitarioTotal * qty;
+
+      const valorVentaUnit = pc.costoUnitarioTotal / (1 - margin);
+      const valorVentaTotal = valorVentaUnit * qty;
+      const utilidadBrutaTotal = valorVentaTotal - opCostoTotal;
+      const igvTotal = valorVentaTotal * 0.18;
+      const precioVentaConIGV = valorVentaTotal + igvTotal;
+
+      document.getElementById('op-valuation-summary').innerHTML = `
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-2.5 bg-slate-50 rounded border border-slate-200 flex justify-between">
+            <span class="text-slate-600">MD Total OP (${qty} u):</span>
+            <span class="font-mono-code font-bold">${fmtPEN(opTotalMD)}</span>
+          </div>
+          <div class="p-2.5 bg-slate-50 rounded border border-slate-200 flex justify-between">
+            <span class="text-slate-600">MOD Total OP (${qty} u):</span>
+            <span class="font-mono-code font-bold">${fmtPEN(opTotalMOD)}</span>
+          </div>
+          <div class="p-2.5 bg-slate-50 rounded border border-slate-200 flex justify-between">
+            <span class="text-slate-600">CIF Total OP (${qty} u):</span>
+            <span class="font-mono-code font-bold">${fmtPEN(opTotalCIF)}</span>
+          </div>
+          <div class="p-2.5 bg-indigo-50 rounded border border-indigo-200 flex justify-between text-indigo-900">
+            <span class="font-bold">Costo Total Fabricación OP:</span>
+            <span class="font-mono-code font-extrabold">${fmtPEN(opCostoTotal)}</span>
+          </div>
+        </div>
+
+        <div class="p-3.5 bg-slate-900 text-white rounded-lg space-y-1.5 mt-2">
+          <div class="flex justify-between">
+            <span class="text-slate-300">Costo Unitario Holístico (${escapeHTML(pc.product.unidadCostos)}):</span>
+            <span class="font-mono-code font-bold text-amber-300">${fmtPEN(pc.costoUnitarioTotal)}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-300">Valor de Venta Unitario (sin IGV, margen ${op.margenPct}%):</span>
+            <span class="font-mono-code font-bold text-white">${fmtPEN(valorVentaUnit)}</span>
+          </div>
+          <div class="flex justify-between pt-1.5 border-t border-slate-700">
+            <span class="text-slate-300">Valor de Venta Total OP (sin IGV):</span>
+            <span class="font-mono-code font-bold">${fmtPEN(valorVentaTotal)}</span>
+          </div>
+          <div class="flex justify-between text-emerald-300">
+            <span>Utilidad Bruta Proyectada OP:</span>
+            <span class="font-mono-code font-bold">${fmtPEN(utilidadBrutaTotal)}</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>IGV Facturación (18%):</span>
+            <span class="font-mono-code">${fmtPEN(igvTotal)}</span>
+          </div>
+          <div class="flex justify-between pt-1.5 border-t border-slate-700 text-sm font-extrabold text-emerald-400">
+            <span>Precio de Venta Total OP (Inc. IGV 18%):</span>
+            <span class="font-mono-code">${fmtPEN(precioVentaConIGV)}</span>
+          </div>
+        </div>
+      `;
+
+      let sumVol = 0;
+      let sumAbsorbed = 0;
+      document.getElementById('global-absorption-body').innerHTML = STATE.products.map(p => {
+        const item = res.productCosting[p.id];
+        sumVol += p.volumen;
+        sumAbsorbed += item.cifTotalProductoVolumen;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 font-bold text-slate-800">${escapeHTML(p.nombre)}</td>
+            <td class="px-3 py-2 text-right font-mono-code">${fmtNum(p.volumen, 0)}</td>
+            <td class="px-3 py-2 text-right font-mono-code">${fmtPEN(item.totalMD)}</td>
+            <td class="px-3 py-2 text-right font-mono-code">${fmtPEN(item.totalMOD)}</td>
+            <td class="px-3 py-2 text-right font-mono-code text-blue-700">${fmtPEN(item.totalCIF)}</td>
+            <td class="px-3 py-2 text-right font-mono-code font-bold text-slate-900">${fmtPEN(item.costoUnitarioTotal)}</td>
+            <td class="px-3 py-2 text-right font-mono-code font-bold text-indigo-800">${fmtPEN(item.cifTotalProductoVolumen)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('global-absorption-foot').innerHTML = `
+        <tr>
+          <td class="px-3 py-2.5 uppercase">Total CIF Absorbido por Producción Proyectada:</td>
+          <td class="px-3 py-2.5 text-right font-mono-code">${fmtNum(sumVol, 0)}</td>
+          <td colspan="4" class="px-3 py-2.5 text-right text-slate-500">Cuadre vs. CIF Planta (${fmtPEN(res.totalPlantCIF)}):</td>
+          <td class="px-3 py-2.5 text-right font-mono-code text-emerald-700">${fmtPEN(sumAbsorbed)}</td>
+        </tr>
+      `;
+
+      renderCostChart(pc);
+    }
+
+    function renderCostChart(pc) {
+      if (typeof Chart === 'undefined') return;
+      const canvas = document.getElementById('costBreakdownChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      if (COST_CHART) {
+        COST_CHART.destroy();
+      }
+
+      COST_CHART = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: [
+            `Materiales Directos (${fmtPEN(pc.totalMD)})`,
+            `Mano de Obra Directa (${fmtPEN(pc.totalMOD)})`,
+            `CIF Absorbidos (${fmtPEN(pc.totalCIF)})`
+          ],
+          datasets: [{
+            data: [pc.totalMD, pc.totalMOD, pc.totalCIF],
+            backgroundColor: ['#2563eb', '#059669', '#d97706'],
+            borderColor: '#ffffff',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                font: { family: 'Inter', size: 11, weight: '600' },
+                color: '#1e293b'
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // --- RENDER MÓDULO 5 ---
+    function renderModule5(res) {
+      const sel = document.getElementById('tarjeta-product-select');
+      sel.innerHTML = STATE.products.map(p =>
+        `<option value="${p.id}" ${p.id === STATE.selectedProductId ? 'selected' : ''}>Tarjeta: ${escapeHTML(p.nombre)} (${escapeHTML(p.unidadCostos)})</option>`
+      ).join('');
+
+      const tarjetaStr = generateOfficialTarjetaText(res, STATE.selectedProductId);
+      document.getElementById('official-tarjeta-pre').textContent = tarjetaStr;
+    }
+
+    // --- RENDER MÓDULO 6 (SIMULADOR WHAT-IF) ---
+    function renderModule6(baseRes) {
+      const wf = STATE.whatIf;
+
+      // Sincronizar selectores y sliders
+      const wfProdSelect = document.getElementById('whatif-product-select');
+      wfProdSelect.innerHTML = STATE.products.map(p =>
+        `<option value="${p.id}" ${p.id === STATE.selectedProductId ? 'selected' : ''}>Producto: ${escapeHTML(p.nombre)}</option>`
+      ).join('');
+
+      document.getElementById('wf-slider-md').value = wf.mdDeltaPct;
+      document.getElementById('wf-label-md').textContent = `${wf.mdDeltaPct > 0 ? '+' : ''}${Number(wf.mdDeltaPct).toFixed(1)}%`;
+
+      document.getElementById('wf-slider-sueldo').value = wf.sueldoDeltaPct;
+      document.getElementById('wf-label-sueldo').textContent = `${wf.sueldoDeltaPct > 0 ? '+' : ''}${Number(wf.sueldoDeltaPct).toFixed(1)}%`;
+      const sueldoSim = STATE.labor.sueldoBruto * (1 + Number(wf.sueldoDeltaPct) / 100);
+      document.getElementById('wf-sueldo-preview').textContent = fmtPEN(sueldoSim);
+
+      document.getElementById('wf-slider-eficiencia').value = wf.eficienciaSimulada;
+      document.getElementById('wf-label-eficiencia').textContent = `${Number(wf.eficienciaSimulada).toFixed(1)}%`;
+      document.getElementById('wf-ef-base').textContent = `${STATE.labor.eficienciaPct}%`;
+
+      document.getElementById('wf-slider-volumen').value = wf.volumenDeltaPct;
+      document.getElementById('wf-label-volumen').textContent = `${wf.volumenDeltaPct > 0 ? '+' : ''}${Number(wf.volumenDeltaPct).toFixed(0)}%`;
+
+      document.getElementById('wf-slider-cif').value = wf.cifDeltaPct;
+      document.getElementById('wf-label-cif').textContent = `${wf.cifDeltaPct > 0 ? '+' : ''}${Number(wf.cifDeltaPct).toFixed(1)}%`;
+
+      document.getElementById('wf-select-method').value = wf.secondaryMethodOverride;
+
+      // Ejecutar motor contable sobre el estado simulado
+      const simState = buildWhatIfState(wf);
+      const simRes = runCostingEngine(simState);
+      if (!simRes.valid) return;
+
+      const basePC = baseRes.productCosting[STATE.selectedProductId];
+      const simPC = simRes.productCosting[STATE.selectedProductId];
+      if (!basePC || !simPC) return;
+
+      const unitDelta = simPC.costoUnitarioTotal - basePC.costoUnitarioTotal;
+      const unitDeltaPct = basePC.costoUnitarioTotal > 0 ? (unitDelta / basePC.costoUnitarioTotal) * 100 : 0;
+      const isCostIncrease = unitDelta > 0.004;
+      const isCostDecrease = unitDelta < -0.004;
+
+      // Impacto en la Orden de Producción (manteniendo precio de venta cotizado del Caso Base)
+      const opQty = Math.max(1, Number(STATE.opConfig.cantidad || 1));
+      const baseMargin = Math.min(0.95, Math.max(0, Number(STATE.opConfig.margenPct || 0) / 100));
+      const fixedVentaUnit = basePC.costoUnitarioTotal / (1 - baseMargin);
+      const baseProfitOP = (fixedVentaUnit - basePC.costoUnitarioTotal) * opQty;
+      const simProfitOP = (fixedVentaUnit - simPC.costoUnitarioTotal) * opQty;
+      const profitDeltaOP = simProfitOP - baseProfitOP;
+      const simRealMarginPct = fixedVentaUnit > 0 ? ((fixedVentaUnit - simPC.costoUnitarioTotal) / fixedVentaUnit) * 100 : 0;
+
+      // Nuevo precio sugerido para defender el margen objetivo
+      const newRequiredPrice = simPC.costoUnitarioTotal / (1 - baseMargin);
+
+      document.getElementById('whatif-kpi-cards').innerHTML = `
+        <div class="bg-white rounded-xl p-4 border ${isCostIncrease ? 'border-red-300' : isCostDecrease ? 'border-emerald-300' : 'border-slate-200'} shadow-xs">
+          <div class="text-[11px] font-bold uppercase text-slate-500">Costo Unitario What-If</div>
+          <div class="text-xl font-extrabold text-slate-900 mt-1 font-mono-code">${fmtPEN(simPC.costoUnitarioTotal)}</div>
+          <div class="text-xs font-bold mt-1 ${isCostIncrease ? 'text-red-600' : isCostDecrease ? 'text-emerald-600' : 'text-slate-500'}">
+            Base: ${fmtPEN(basePC.costoUnitarioTotal)} (${fmtSignedPEN(unitDelta)} | ${unitDeltaPct > 0 ? '+' : ''}${unitDeltaPct.toFixed(2)}%)
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs">
+          <div class="text-[11px] font-bold uppercase text-slate-500">Nueva Tarifa MOD (Perú 2026)</div>
+          <div class="text-xl font-extrabold text-blue-700 mt-1 font-mono-code">S/ ${fmtRate(simRes.labor.tasaMODMin)}/min</div>
+          <div class="text-xs text-slate-600 mt-1">
+            Base: S/ ${fmtRate(baseRes.labor.tasaMODMin)}/min • Planilla: ${fmtPEN(simRes.labor.costoMensualPorOperario)}
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs">
+          <div class="text-[11px] font-bold uppercase text-slate-500">Utilidad Bruta OP (${opQty} u)</div>
+          <div class="text-xl font-extrabold ${simProfitOP >= 0 ? 'text-emerald-700' : 'text-red-600'} mt-1 font-mono-code">${fmtPEN(simProfitOP)}</div>
+          <div class="text-xs font-semibold mt-1 ${profitDeltaOP < -0.01 ? 'text-red-600' : profitDeltaOP > 0.01 ? 'text-emerald-600' : 'text-slate-500'}">
+            Variación: ${fmtSignedPEN(profitDeltaOP)} • Margen Real: ${simRealMarginPct.toFixed(1)}%
+          </div>
+        </div>
+
+        <div class="bg-violet-950 text-white rounded-xl p-4 border border-violet-800 shadow-xs">
+          <div class="text-[11px] font-bold uppercase text-violet-300">Precio Requerido (Margen ${STATE.opConfig.margenPct}%)</div>
+          <div class="text-xl font-extrabold text-amber-300 mt-1 font-mono-code">${fmtPEN(newRequiredPrice)}</div>
+          <div class="text-xs text-violet-200 mt-1">
+            Base sin IGV: ${fmtPEN(fixedVentaUnit)} (${fmtSignedPEN(newRequiredPrice - fixedVentaUnit)})
+          </div>
+        </div>
+      `;
+
+      // Tabla comparativa multi-producto
+      document.getElementById('whatif-comparison-body').innerHTML = STATE.products.map(p => {
+        const bItem = baseRes.productCosting[p.id];
+        const sItem = simRes.productCosting[p.id];
+        const dUnit = sItem.costoUnitarioTotal - bItem.costoUnitarioTotal;
+        const dPct = bItem.costoUnitarioTotal > 0 ? (dUnit / bItem.costoUnitarioTotal) * 100 : 0;
+
+        const pVentaBase = bItem.costoUnitarioTotal / (1 - baseMargin);
+        const realMargin = pVentaBase > 0 ? ((pVentaBase - sItem.costoUnitarioTotal) / pVentaBase) * 100 : 0;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 font-bold text-slate-900">${escapeHTML(p.nombre)}</td>
+            <td class="px-3 py-2.5 text-right font-mono-code text-slate-600">${fmtPEN(bItem.costoUnitarioTotal)}</td>
+            <td class="px-3 py-2.5 text-right font-mono-code">${fmtPEN(sItem.totalMD)}</td>
+            <td class="px-3 py-2.5 text-right font-mono-code">${fmtPEN(sItem.totalMOD)}</td>
+            <td class="px-3 py-2.5 text-right font-mono-code">${fmtPEN(sItem.totalCIF)}</td>
+            <td class="px-3 py-2.5 text-right font-mono-code font-extrabold bg-violet-50 text-violet-900">${fmtPEN(sItem.costoUnitarioTotal)}</td>
+            <td class="px-3 py-2.5 text-right font-mono-code font-bold ${dUnit > 0.004 ? 'text-red-600' : dUnit < -0.004 ? 'text-emerald-600' : 'text-slate-600'}">
+              ${fmtSignedPEN(dUnit)}
+            </td>
+            <td class="px-3 py-2.5 text-right font-mono-code font-bold ${dUnit > 0.004 ? 'text-red-600' : dUnit < -0.004 ? 'text-emerald-600' : 'text-slate-600'}">
+              ${dPct > 0 ? '+' : ''}${dPct.toFixed(2)}%
+            </td>
+            <td class="px-3 py-2.5 text-right font-mono-code font-bold ${realMargin < STATE.opConfig.margenPct - 0.1 ? 'text-amber-700' : 'text-emerald-700'}">
+              ${realMargin.toFixed(2)}%
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      renderWhatIfCharts(basePC, simPC);
+    }
+
+    function renderWhatIfCharts(basePC, simPC) {
+      if (typeof Chart === 'undefined') return;
+
+      // 1. Gráfico de Barras Agrupadas (Base vs What-If)
+      const barCanvas = document.getElementById('whatIfBarChart');
+      if (barCanvas) {
+        if (WHATIF_BAR_CHART) WHATIF_BAR_CHART.destroy();
+        WHATIF_BAR_CHART = new Chart(barCanvas.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: ['Materiales (MD)', 'Mano de Obra (MOD)', 'CIF Absorbidos', 'Costo Unitario Total'],
+            datasets: [
+              {
+                label: 'Caso Base (S/)',
+                data: [basePC.totalMD, basePC.totalMOD, basePC.totalCIF, basePC.costoUnitarioTotal],
+                backgroundColor: '#94a3b8',
+                borderRadius: 6
+              },
+              {
+                label: 'Escenario What-If (S/)',
+                data: [simPC.totalMD, simPC.totalMOD, simPC.totalCIF, simPC.costoUnitarioTotal],
+                backgroundColor: '#7c3aed',
+                borderRadius: 6
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom' }
+            },
+            scales: {
+              y: { beginAtZero: true }
+            }
+          }
+        });
+      }
+
+      // 2. Curva de Sensibilidad por Volumen (-40% a +80%)
+      const curveCanvas = document.getElementById('whatIfCurveChart');
+      if (curveCanvas) {
+        const volSteps = [-40, -20, -10, 0, 20, 40, 60, 80];
+        const curveCosts = volSteps.map(vDelta => {
+          const tempOverrides = { ...STATE.whatIf, volumenDeltaPct: vDelta };
+          const tempSim = buildWhatIfState(tempOverrides);
+          const tempRes = runCostingEngine(tempSim);
+          if (tempRes.valid && tempRes.productCosting[STATE.selectedProductId]) {
+            return Number(tempRes.productCosting[STATE.selectedProductId].costoUnitarioTotal.toFixed(2));
+          }
+          return null;
+        });
+
+        if (WHATIF_CURVE_CHART) WHATIF_CURVE_CHART.destroy();
+        WHATIF_CURVE_CHART = new Chart(curveCanvas.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: volSteps.map(v => `${v > 0 ? '+' : ''}${v}% Vol.`),
+            datasets: [{
+              label: `Costo Unitario ${basePC.product.nombre} (S/)`,
+              data: curveCosts,
+              borderColor: '#4f46e5',
+              backgroundColor: 'rgba(79, 70, 229, 0.12)',
+              fill: true,
+              tension: 0.3,
+              pointRadius: 4,
+              pointBackgroundColor: '#4f46e5'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom' }
+            }
+          }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. CONTROLADORES DE EVENTOS Y MUTADORES DE ESTADO
+    // -------------------------------------------------------------------------
+    function switchTab(tabNum) {
+      STATE.activeTab = tabNum;
+      for (let i = 1; i <= 6; i++) {
+        const sec = document.getElementById(`module-${i}`);
+        const btn = document.getElementById(`tab-btn-${i}`);
+        if (i === tabNum) {
+          sec.classList.remove('hidden');
+          btn.className = i === 6
+            ? 'tab-whatif-active px-3.5 py-3.5 text-xs sm:text-sm whitespace-nowrap transition cursor-pointer flex items-center gap-1.5'
+            : 'tab-active px-3.5 py-3.5 text-xs sm:text-sm whitespace-nowrap transition cursor-pointer';
+        } else {
+          sec.classList.add('hidden');
+          btn.className = i === 6
+            ? 'tab-inactive px-3.5 py-3.5 text-xs sm:text-sm whitespace-nowrap transition cursor-pointer flex items-center gap-1.5'
+            : 'tab-inactive px-3.5 py-3.5 text-xs sm:text-sm whitespace-nowrap transition cursor-pointer';
+        }
+      }
+      if (LAST_RESULTS && LAST_RESULTS.valid) {
+        if (tabNum === 4) {
+          renderCostChart(LAST_RESULTS.productCosting[STATE.selectedProductId]);
+        } else if (tabNum === 6) {
+          renderModule6(LAST_RESULTS);
+        }
+      }
+    }
+
+    function updatePlantMeta(key, val) {
+      STATE.meta[key] = val;
+    }
+
+    function updateSelectedProduct(prodId) {
+      STATE.selectedProductId = prodId;
+      recalculateAndRender();
+    }
+
+    // Productos
+    function addProduct() {
+      const id = uid('P');
+      const num = STATE.products.length + 1;
+      STATE.products.push({
+        id,
+        nombre: `Producto Industrial ${num}`,
+        unidadCostos: '1 Unidad',
+        volumen: 1000
+      });
+      getProductiveProcesses().forEach(pp => {
+        STATE.standardTimes[`${id}_${pp.id}`] = { stdHH: 10.0, stdHM: 8.0 };
+      });
+      STATE.selectedProductId = id;
+      recalculateAndRender();
+    }
+
+    function updateProduct(id, field, val) {
+      const p = STATE.products.find(x => x.id === id);
+      if (!p) return;
+      p[field] = field === 'volumen' ? Number(val) : val;
+      recalculateAndRender();
+    }
+
+    function deleteProduct(id) {
+      if (STATE.products.length <= 1) return;
+      STATE.products = STATE.products.filter(p => p.id !== id);
+      STATE.materials = STATE.materials.filter(m => m.productId !== id);
+      recalculateAndRender();
+    }
+
+    // Procesos
+    function addProcess(tipo) {
+      const id = uid(tipo === 'productive' ? 'PROC' : 'AUX');
+      const count = STATE.processes.filter(p => p.tipo === tipo).length + 1;
+      STATE.processes.push({
+        id,
+        nombre: tipo === 'productive' ? `Proceso Prod. ${count}` : `Auxiliar ${count}`,
+        tipo,
+        baseCif: 'HH'
+      });
+
+      STATE.cifItems.forEach(item => { item.dist[id] = 0; });
+
+      if (tipo === 'productive') {
+        STATE.products.forEach(prod => {
+          STATE.standardTimes[`${prod.id}_${id}`] = { stdHH: 10.0, stdHM: 8.0 };
+        });
+        getAuxiliaryProcesses().forEach(aux => {
+          if (!STATE.secondaryDirectDrivers[aux.id]) STATE.secondaryDirectDrivers[aux.id] = {};
+          if (!STATE.secondaryFullDrivers[aux.id]) STATE.secondaryFullDrivers[aux.id] = {};
+          STATE.secondaryDirectDrivers[aux.id][id] = 0;
+          STATE.secondaryFullDrivers[aux.id][id] = 0;
+        });
+      } else {
+        STATE.secondaryDirectDrivers[id] = {};
+        STATE.secondaryFullDrivers[id] = {};
+        const prodProcs = getProductiveProcesses();
+        const evenShare = prodProcs.length > 0 ? Number((100 / prodProcs.length).toFixed(2)) : 0;
+        prodProcs.forEach((pp, i) => {
+          const share = i === prodProcs.length - 1
+            ? Number((100 - evenShare * (prodProcs.length - 1)).toFixed(2))
+            : evenShare;
+          STATE.secondaryDirectDrivers[id][pp.id] = share;
+          STATE.secondaryFullDrivers[id][pp.id] = share;
+        });
+      }
+
+      recalculateAndRender();
+    }
+
+    function updateProcess(id, field, val) {
+      const proc = STATE.processes.find(p => p.id === id);
+      if (!proc) return;
+      proc[field] = val;
+      recalculateAndRender();
+    }
+
+    function moveProcess(id, direction) {
+      const prodProcs = getProductiveProcesses();
+      const idx = prodProcs.findIndex(p => p.id === id);
+      if (idx < 0) return;
+      const swapIdx = idx + direction;
+      if (swapIdx < 0 || swapIdx >= prodProcs.length) return;
+
+      const globalIdxA = STATE.processes.findIndex(p => p.id === prodProcs[idx].id);
+      const globalIdxB = STATE.processes.findIndex(p => p.id === prodProcs[swapIdx].id);
+      [STATE.processes[globalIdxA], STATE.processes[globalIdxB]] = [STATE.processes[globalIdxB], STATE.processes[globalIdxA]];
+      recalculateAndRender();
+    }
+
+    function deleteProcess(id) {
+      const target = STATE.processes.find(p => p.id === id);
+      if (!target) return;
+      if (target.tipo === 'productive' && getProductiveProcesses().length <= 1) return;
+
+      STATE.processes = STATE.processes.filter(p => p.id !== id);
+      STATE.cifItems.forEach(item => { delete item.dist[id]; });
+      delete STATE.secondaryDirectDrivers[id];
+      delete STATE.secondaryFullDrivers[id];
+
+      const fallbackProd = getProductiveProcesses()[0];
+      if (fallbackProd) {
+        STATE.materials.forEach(m => {
+          if (m.processId === id) m.processId = fallbackProd.id;
+        });
+      }
+      recalculateAndRender();
+    }
+
+    // Materiales
+    function addMaterial() {
+      const defaultProd = STATE.mdFilterProductId !== 'ALL' ? STATE.mdFilterProductId : STATE.products[0].id;
+      const defaultProc = getProductiveProcesses()[0].id;
+      STATE.materials.push({
+        id: uid('M'),
+        productId: defaultProd,
+        processId: defaultProc,
+        nombre: 'Nuevo Material Directo',
+        unidad: 'Unid.',
+        consumo: 1.00,
+        precioIngresado: 10.00,
+        incluyeIGV: false
+      });
+      recalculateAndRender();
+    }
+
+    function updateMaterial(id, field, val) {
+      const m = STATE.materials.find(x => x.id === id);
+      if (!m) return;
+      if (field === 'consumo' || field === 'precioIngresado') {
+        m[field] = Number(val);
+      } else {
+        m[field] = val;
+      }
+      recalculateAndRender();
+    }
+
+    document.getElementById('md-filter-product').onchange = function () {
+      STATE.mdFilterProductId = this.value;
+      recalculateAndRender();
+    };
+
+    function deleteMaterial(id) {
+      STATE.materials = STATE.materials.filter(m => m.id !== id);
+      recalculateAndRender();
+    }
+
+    // Laboral & Tiempos Estándar
+    function updateLaborParam(field, val) {
+      STATE.labor[field] = Number(val);
+      if (field === 'eficienciaPct') {
+        STATE.whatIf.eficienciaSimulada = Number(val);
+      }
+      recalculateAndRender();
+    }
+
+    function updateStandardTime(prodId, procId, field, val) {
+      const key = `${prodId}_${procId}`;
+      if (!STATE.standardTimes[key]) STATE.standardTimes[key] = { stdHH: 0, stdHM: 0 };
+      STATE.standardTimes[key][field] = Number(val);
+      recalculateAndRender();
+    }
+
+    // CIF Primario
+    function addCifItem() {
+      const dist = {};
+      STATE.processes.forEach((p, idx) => {
+        dist[p.id] = idx === 0 ? 100 : 0;
+      });
+      STATE.cifItems.push({
+        id: uid('CIF'),
+        concepto: 'Nueva Partida CIF Planta',
+        baseLabel: '% Asignado',
+        monto: 1000.00,
+        dist
+      });
+      recalculateAndRender();
+    }
+
+    function updateCifItem(id, field, val) {
+      const item = STATE.cifItems.find(x => x.id === id);
+      if (!item) return;
+      item[field] = field === 'monto' ? Number(val) : val;
+      recalculateAndRender();
+    }
+
+    function updateCifDist(itemId, procId, val) {
+      const item = STATE.cifItems.find(x => x.id === itemId);
+      if (!item) return;
+      item.dist[procId] = Number(val);
+      recalculateAndRender();
+    }
+
+    function autoBalanceCifRow(itemId) {
+      const item = STATE.cifItems.find(x => x.id === itemId);
+      if (!item || STATE.processes.length === 0) return;
+      const lastProc = STATE.processes[STATE.processes.length - 1];
+      let sumOthers = 0;
+      for (let i = 0; i < STATE.processes.length - 1; i++) {
+        sumOthers += Number(item.dist[STATE.processes[i].id] || 0);
+      }
+      item.dist[lastProc.id] = Math.max(0, Number((100 - sumOthers).toFixed(4)));
+      recalculateAndRender();
+    }
+
+    function deleteCifItem(id) {
+      STATE.cifItems = STATE.cifItems.filter(x => x.id !== id);
+      recalculateAndRender();
+    }
+
+    // Distribución Secundaria
+    function updateSecondaryMethod(method) {
+      STATE.secondaryMethod = method;
+      recalculateAndRender();
+    }
+
+    function updateSecondaryDriver(auxId, targetId, val) {
+      const num = Number(val);
+      if (STATE.secondaryMethod === 'direct') {
+        if (!STATE.secondaryDirectDrivers[auxId]) STATE.secondaryDirectDrivers[auxId] = {};
+        STATE.secondaryDirectDrivers[auxId][targetId] = num;
+      } else {
+        if (!STATE.secondaryFullDrivers[auxId]) STATE.secondaryFullDrivers[auxId] = {};
+        STATE.secondaryFullDrivers[auxId][targetId] = num;
+      }
+      recalculateAndRender();
+    }
+
+    function autoBalanceSecondaryRow(auxId) {
+      const prodProcs = getProductiveProcesses();
+      if (prodProcs.length === 0) return;
+      const lastProd = prodProcs[prodProcs.length - 1];
+      if (STATE.secondaryMethod === 'direct') {
+        const row = STATE.secondaryDirectDrivers[auxId] || {};
+        let sumOthers = 0;
+        for (let i = 0; i < prodProcs.length - 1; i++) {
+          sumOthers += Number(row[prodProcs[i].id] || 0);
+        }
+        row[lastProd.id] = Math.max(0, Number((100 - sumOthers).toFixed(4)));
+        STATE.secondaryDirectDrivers[auxId] = row;
+      } else {
+        const row = STATE.secondaryFullDrivers[auxId] || {};
+        let sumOthers = 0;
+        STATE.processes.forEach(p => {
+          if (p.id !== auxId && p.id !== lastProd.id) {
+            sumOthers += Number(row[p.id] || 0);
+          }
+        });
+        row[lastProd.id] = Math.max(0, Number((100 - sumOthers).toFixed(4)));
+        STATE.secondaryFullDrivers[auxId] = row;
+      }
+      recalculateAndRender();
+    }
+
+    // Orden de Producción
+    function updateOPParam(field, val) {
+      STATE.opConfig[field] = field === 'codigo' ? val : Number(val);
+      recalculateAndRender();
+    }
+
+    // Controles What-If
+    function updateWhatIfParam(field, val) {
+      STATE.whatIf[field] = field === 'secondaryMethodOverride' ? val : Number(val);
+      if (LAST_RESULTS && LAST_RESULTS.valid) {
+        renderModule6(LAST_RESULTS);
+      }
+    }
+
+    function resetWhatIf() {
+      STATE.whatIf = {
+        mdDeltaPct: 0,
+        sueldoDeltaPct: 0,
+        eficienciaSimulada: STATE.labor.eficienciaPct,
+        volumenDeltaPct: 0,
+        cifDeltaPct: 0,
+        secondaryMethodOverride: 'BASE'
+      };
+      if (LAST_RESULTS && LAST_RESULTS.valid) {
+        renderModule6(LAST_RESULTS);
+      }
+    }
+
+    function applyWhatIfPreset(preset) {
+      const baseEff = STATE.labor.eficienciaPct;
+      if (preset === 'base') {
+        STATE.whatIf = {
+          mdDeltaPct: 0,
+          sueldoDeltaPct: 0,
+          eficienciaSimulada: baseEff,
+          volumenDeltaPct: 0,
+          cifDeltaPct: 0,
+          secondaryMethodOverride: 'BASE'
+        };
+      } else if (preset === 'inflation_rmv') {
+        STATE.whatIf = {
+          mdDeltaPct: 12,
+          sueldoDeltaPct: 10,
+          eficienciaSimulada: baseEff,
+          volumenDeltaPct: 0,
+          cifDeltaPct: 5,
+          secondaryMethodOverride: 'BASE'
+        };
+      } else if (preset === 'crisis_demand') {
+        STATE.whatIf = {
+          mdDeltaPct: 4,
+          sueldoDeltaPct: 0,
+          eficienciaSimulada: 75,
+          volumenDeltaPct: -25,
+          cifDeltaPct: 0,
+          secondaryMethodOverride: 'BASE'
+        };
+      } else if (preset === 'lean_scale') {
+        STATE.whatIf = {
+          mdDeltaPct: -4,
+          sueldoDeltaPct: 5,
+          eficienciaSimulada: 96,
+          volumenDeltaPct: 30,
+          cifDeltaPct: -8,
+          secondaryMethodOverride: 'BASE'
+        };
+      }
+      if (LAST_RESULTS && LAST_RESULTS.valid) {
+        renderModule6(LAST_RESULTS);
+      }
+    }
+
+    function applyWhatIfToBase() {
+      const sim = buildWhatIfState(STATE.whatIf);
+      STATE.labor.sueldoBruto = Number(sim.labor.sueldoBruto.toFixed(2));
+      STATE.labor.eficienciaPct = sim.labor.eficienciaPct;
+      STATE.products = sim.products;
+      STATE.materials = sim.materials.map(m => ({
+        ...m,
+        precioIngresado: Number(m.precioIngresado.toFixed(4))
+      }));
+      STATE.cifItems = sim.cifItems.map(c => ({
+        ...c,
+        monto: Number(c.monto.toFixed(2))
+      }));
+      STATE.secondaryMethod = sim.secondaryMethod;
+
+      resetWhatIf();
+      recalculateAndRender();
+      switchTab(5);
+    }
+
+    // Exportar / Importar / Copiar / Descargar
+    function loadDemoScenario() {
+      STATE = createDefaultState();
+      recalculateAndRender();
+    }
+
+    function loadDemoScenario2() {
+      STATE = createLujanState();
+      recalculateAndRender();
+    }
+
+    function exportProjectJSON() {
+      const blob = new Blob([JSON.stringify(STATE, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SICI-UPC_${STATE.meta.empresa.replace(/\s+/g, '_')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importProjectJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.labor && parsed.products && parsed.processes) {
+            if (!parsed.whatIf) {
+              parsed.whatIf = {
+                mdDeltaPct: 0,
+                sueldoDeltaPct: 0,
+                eficienciaSimulada: parsed.labor.eficienciaPct || 90,
+                volumenDeltaPct: 0,
+                cifDeltaPct: 0,
+                secondaryMethodOverride: 'BASE'
+              };
+            }
+            STATE = parsed;
+            recalculateAndRender();
+          }
+        } catch (err) {
+          alert('Archivo JSON no válido para SICI-UPC.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function copyTarjetaToClipboard() {
+      const text = document.getElementById('official-tarjeta-pre').textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        const fb = document.getElementById('copy-feedback');
+        fb.classList.remove('hidden');
+        setTimeout(() => fb.classList.add('hidden'), 2800);
+      });
+    }
+
+    function downloadTarjetaTXT() {
+      const text = document.getElementById('official-tarjeta-pre').textContent;
+      const prod = STATE.products.find(p => p.id === STATE.selectedProductId);
+      const fname = prod ? prod.nombre.replace(/\s+/g, '_') : 'Producto';
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Tarjeta_Costos_${fname}_UPC2026.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      recalculateAndRender();
+    });
+  </script>
+</body>
+</html>
